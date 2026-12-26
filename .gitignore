@@ -1,0 +1,22 @@
+# Live data created by the app
+/Database/
+/Backups/
+/Configuration/
+/Logs/
+/Reports/
+/Documents/
+/Product Images/
+/Challan Attachments/
+/Trial */
+/Uploads/
+/Data/
+
+# Contains real employee names - do not publish
+attendance-template.xlsx
+
+# Bundled Windows Node binary (use installed Node 24) and duplicate of public/
+/Application/Runtime/
+/Application/public/public/
+
+node_modules/
+.env*

@@ -1,0 +1,2 @@
+# Local Node app: keep Apache from serving the database, backups and attachments.
+Require all denied
