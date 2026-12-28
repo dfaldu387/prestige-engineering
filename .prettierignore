@@ -1,0 +1,8 @@
+node_modules
+dist
+build
+coverage
+apps/api/migrations
+apps/web/public/ocr
+Application
+package-lock.json

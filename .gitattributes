@@ -1,0 +1,7 @@
+* text=auto
+apps/** text=auto eol=lf
+packages/** text=auto eol=lf
+*.xlsx binary
+*.png binary
+*.gz binary
+*.wasm binary

@@ -1,0 +1,45 @@
+{
+  "name": "abvigor-erp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AB Vigor Precision LLP – ERP (monorepo)",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "dev": "node scripts/db.mjs start && concurrently -n api,web -c blue,red \"npm run dev:api\" \"npm run dev:web\"",
+    "dev:api": "npm run dev -w @abvigor/api",
+    "dev:web": "npm run dev -w @abvigor/web",
+    "build": "npm run build -w @abvigor/shared && npm run build -w @abvigor/api && npm run build -w @abvigor/web",
+    "typecheck": "npm run typecheck -w @abvigor/shared && npm run typecheck -w @abvigor/api && npm run typecheck -w @abvigor/web",
+    "test": "npm run test -w @abvigor/api && npm run test -w @abvigor/web",
+    "lint": "eslint . --max-warnings=0",
+    "format": "prettier --write \"**/*.{ts,tsx,json,md,css,html}\"",
+    "db:generate": "npm run db:generate -w @abvigor/api",
+    "db:migrate": "npm run db:migrate -w @abvigor/api",
+    "db:seed": "npm run db:seed -w @abvigor/api",
+    "admin:create-super": "npm run admin:create-super -w @abvigor/api --",
+    "setup": "npm install && node scripts/db.mjs setup && npm run build -w @abvigor/shared && npm run db:migrate && npm run db:seed",
+    "start": "npm run start -w @abvigor/api",
+    "db:setup": "node scripts/db.mjs setup",
+    "db:start": "node scripts/db.mjs start",
+    "db:stop": "node scripts/db.mjs stop",
+    "db:backup": "node scripts/db.mjs backup",
+    "db:import-legacy": "npm run db:import-legacy -w @abvigor/api --"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "concurrently": "^9.2.5",
+    "eslint": "^9.39.0",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "globals": "^16.5.0",
+    "prettier": "^3.6.2",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.46.0",
+    "vitest": "^5.1.2"
+  }
+}

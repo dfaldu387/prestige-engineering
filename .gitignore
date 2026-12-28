@@ -20,3 +20,11 @@ attendance-template.xlsx
 
 node_modules/
 .env*
+!.env.example
+
+# Monorepo output and uploads
+dist/
+coverage/
+*.tsbuildinfo
+/apps/api/uploads/
+/apps/api/uploads-test/
