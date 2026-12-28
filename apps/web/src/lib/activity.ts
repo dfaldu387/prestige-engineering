@@ -53,6 +53,9 @@ const ACTION_LABELS: Record<string, string> = {
   'dispatch.deleted': 'Removed dispatch',
   'instrument.calibrated': 'Recorded calibration of',
   'attendance.saved': 'Saved attendance',
+  'production.created': 'Added production report',
+  'production.updated': 'Edited production report',
+  'production.deleted': 'Deleted production report',
   'master.deleted': 'Deleted master record',
 };
 

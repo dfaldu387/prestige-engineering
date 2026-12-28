@@ -73,6 +73,21 @@ const MODULE_PAGES: Array<[path: string, permission: string, page: ComponentType
     lazy(() => import('../features/people/attendance-page').then((m) => ({ default: m.AttendancePage }))),
   ],
   [
+    '/production',
+    'production.view',
+    lazy(() => import('../features/production/production-page').then((m) => ({ default: m.ProductionPage }))),
+  ],
+  [
+    '/production/new',
+    'production.edit',
+    lazy(() => import('../features/production/production-report').then((m) => ({ default: m.NewProductionPage }))),
+  ],
+  [
+    '/production/:id',
+    'production.view',
+    lazy(() => import('../features/production/production-report').then((m) => ({ default: m.ProductionReportPage }))),
+  ],
+  [
     '/employees',
     'people.view',
     lazy(() => import('../features/masters/simple-pages').then((m) => ({ default: m.EmployeesPage }))),

@@ -14,6 +14,7 @@ const LABELS: Record<string, string> = {
   new: 'New report',
   jobwork: 'Jobwork',
   attendance: 'Attendance',
+  production: 'Production report',
   employees: 'Employee master',
   parts: 'Part master',
   processors: 'Processor master',

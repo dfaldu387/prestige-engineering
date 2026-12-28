@@ -17,6 +17,7 @@ import {
   type PartyKind,
   type PermissionKey,
   type Process,
+  type ProductionListItem,
   type SpecRow,
 } from '@abvigor/shared';
 import { api } from '../api';
@@ -294,6 +295,16 @@ export const REGISTERS = {
     ['Next due', (i) => i.nextDue],
     ['Status', (i) => ({ active: 'Active', under_repair: 'Under repair', inactive: 'Inactive' })[i.status]],
     ['Remarks', (i) => i.remarks],
+  ]),
+  production: register<ProductionListItem>('Production reports', 'production.view', '/production', [
+    ['Date', (p) => p.date],
+    ['Machine runs', (p) => p.runs],
+    ['Machine hours', (p) => p.hours],
+    ['OT hours', (p) => p.otHours],
+    ['Actual production', (p) => p.actual],
+    ['100% production', (p) => Math.round(p.target)],
+    ['Production %', (p) => Number(((100 * p.actual) / p.target).toFixed(2))],
+    ['Runs under 90%', (p) => p.low],
   ]),
   employees: register<Employee>('Employees', 'people.view', '/masters/employees', [
     ['Code', (e) => e.code],

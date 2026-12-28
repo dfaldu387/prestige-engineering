@@ -117,6 +117,48 @@ export async function exportTemplate(
   download(filename, await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' }));
 }
 
+/** Cell contents by address, as Excel stores them: dates are day numbers and formulas give their result. */
+export type CellMap = Map<string, string>;
+
+/** Every worksheet of an .xlsx file, in the order of its tabs. */
+export async function readSheets(data: ArrayBuffer): Promise<CellMap[]> {
+  const { default: JSZip } = await import('jszip');
+  const zip = await JSZip.loadAsync(data).catch(() => {
+    throw new Error('This file could not be read. Save it as an Excel workbook (.xlsx) and try again.');
+  });
+  const read = async (path: string) => {
+    const file = zip.file(path);
+    return file && parse(await file.async('text'));
+  };
+  const workbook = await read('xl/workbook.xml');
+  const rels = await read('xl/_rels/workbook.xml.rels');
+  if (!workbook || !rels) throw new Error('This is not an Excel workbook (.xlsx).');
+  const words = (el: Element) =>
+    [...el.getElementsByTagNameNS(NS, 't')]
+      .filter((t) => t.parentElement?.localName !== 'rPh')
+      .map((t) => t.textContent)
+      .join('');
+  const shared = [...((await read('xl/sharedStrings.xml'))?.getElementsByTagNameNS(NS, 'si') ?? [])].map(words);
+  const targets = new Map(
+    [...rels.getElementsByTagName('Relationship')].map((r) => [r.getAttribute('Id'), r.getAttribute('Target')!]),
+  );
+  const sheets: CellMap[] = [];
+  for (const sheet of workbook.getElementsByTagNameNS(NS, 'sheet')) {
+    const target = targets.get(sheet.getAttributeNS(REL, 'id'));
+    const doc = target && (await read(target.startsWith('/') ? target.slice(1) : `xl/${target}`));
+    if (!doc) continue;
+    const cells: CellMap = new Map();
+    for (const c of doc.getElementsByTagNameNS(NS, 'c')) {
+      const v = c.getElementsByTagNameNS(NS, 'v')[0]?.textContent ?? '';
+      const type = c.getAttribute('t');
+      const value = type === 'inlineStr' ? words(c) : type === 's' && v ? (shared[Number(v)] ?? '') : v;
+      if (value) cells.set(c.getAttribute('r')!, value);
+    }
+    sheets.push(cells);
+  }
+  return sheets;
+}
+
 export function download(filename: string, content: Blob): void {
   const url = URL.createObjectURL(content);
   const link = document.createElement('a');

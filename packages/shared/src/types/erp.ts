@@ -271,6 +271,51 @@ export interface RosterEmployee {
   templateRow: number | null;
 }
 
+/** The daily CNC production report: one run for each operator on a machine, in the order of the paper form. */
+export interface ProductionRun {
+  operator: string;
+  isOt: boolean;
+  machine: string;
+  item: string;
+  setup: string | null;
+  /** Seconds for one piece on the machine, and to load and unload it. */
+  cycleTime: number;
+  loadingTime: number | null;
+  hours: number;
+  actual: number;
+  /** Hours lost. */
+  settingTime: number | null;
+  breakdown: number | null;
+  noElectricity: number | null;
+  otHours: number | null;
+}
+export interface ProductionReport {
+  id: string;
+  date: string;
+  generatorNote: string | null;
+  noOperatorNote: string | null;
+  settingNote: string | null;
+  runs: ProductionRun[];
+}
+export interface ProductionListItem {
+  id: string;
+  date: string;
+  runs: number;
+  hours: number;
+  otHours: number;
+  actual: number;
+  target: number;
+  /** Runs under 90 %. */
+  low: number;
+}
+/** Names typed before or kept in the masters, offered while typing. */
+export interface ProductionNames {
+  operators: string[];
+  machines: string[];
+  items: string[];
+  setups: string[];
+}
+
 export interface Backup {
   name: string;
   size: number;

@@ -43,6 +43,7 @@ export const openApiSpec = swaggerJsdoc({
       { name: 'Jobwork' },
       { name: 'Dispatches' },
       { name: 'Attendance' },
+      { name: 'Production' },
       { name: 'Files' },
       { name: 'Users' },
       { name: 'Roles' },

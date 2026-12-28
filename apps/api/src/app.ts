@@ -12,6 +12,7 @@ import { csrfProtection } from './middleware/csrf.js';
 import { errorHandler, notFoundHandler, requestId } from './middleware/error-handler.js';
 import { apiRateLimit } from './middleware/rate-limit.js';
 import { authRouter } from './modules/auth/auth.routes.js';
+import { productionRouter } from './modules/production/production.routes.js';
 import { profileRouter } from './modules/profile/profile.routes.js';
 import { dashboardRouter } from './modules/dashboard/dashboard.routes.js';
 import { usersRouter } from './modules/users/users.routes.js';
@@ -116,6 +117,7 @@ export function createApp(): Express {
   app.use(apiRoute('/jobwork'), jobworkRouter);
   app.use(apiRoute('/dispatches'), dispatchesRouter);
   app.use(apiRoute('/attendance'), attendanceRouter);
+  app.use(apiRoute('/production'), productionRouter);
   app.use(apiRoute('/files'), filesRouter);
   app.use(apiRoute('/summary'), summaryRouter);
   app.use(apiRoute('/users'), usersRouter);

@@ -2,6 +2,7 @@ import {
   CalendarCheck,
   Cog,
   Factory,
+  Gauge,
   FileText,
   KeyRound,
   LayoutDashboard,
@@ -78,6 +79,13 @@ export const NAV_ITEMS: NavItem[] = [
   },
   { id: 'employees', title: 'Employee master', icon: UsersRound, to: '/employees', permissions: ['people.view'] },
   { id: 'attendance', title: 'Attendance', icon: CalendarCheck, to: '/attendance', permissions: ['people.view'] },
+  {
+    id: 'production',
+    title: 'Production report',
+    icon: Gauge,
+    to: '/production',
+    permissions: ['production.view'],
+  },
   { id: 'users', title: 'User Management', icon: Users, to: '/users', permissions: ['users.view'] },
   {
     id: 'access',

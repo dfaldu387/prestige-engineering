@@ -389,6 +389,47 @@ export const attendance = pgTable(
   ],
 );
 
+const hours = (name: string) => numeric(name, { precision: 5, scale: 2, mode: 'number' });
+/** Daily CNC production report, one for each day. */
+export const productionReports = pgTable('production_reports', {
+  id: id(),
+  date: date('date').notNull().unique(),
+  generatorNote: varchar('generator_note', { length: 200 }),
+  noOperatorNote: varchar('no_operator_note', { length: 200 }),
+  settingNote: varchar('setting_note', { length: 200 }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** Names are kept as written on the shop's sheet, which uses short names that are not in the masters. */
+export const productionRuns = pgTable(
+  'production_runs',
+  {
+    id: id(),
+    reportId: uuid('report_id')
+      .notNull()
+      .references(() => productionReports.id, { onDelete: 'cascade' }),
+    sequence: integer('sequence').notNull(),
+    operator: varchar('operator', { length: 80 }).notNull(),
+    isOt: boolean('is_ot').notNull().default(false),
+    machine: varchar('machine', { length: 40 }).notNull(),
+    item: varchar('item', { length: 200 }).notNull(),
+    setup: varchar('setup', { length: 40 }),
+    cycleTime: numeric('cycle_time', { precision: 9, scale: 2, mode: 'number' }).notNull(),
+    loadingTime: numeric('loading_time', { precision: 9, scale: 2, mode: 'number' }),
+    hours: hours('hours').notNull(),
+    actual: integer('actual').notNull(),
+    settingTime: hours('setting_time'),
+    breakdown: hours('breakdown'),
+    noElectricity: hours('no_electricity'),
+    otHours: hours('ot_hours'),
+  },
+  (t) => [
+    uniqueIndex('production_runs_report_uidx').on(t.reportId, t.sequence),
+    check('production_runs_target_chk', sql`${t.cycleTime} > 0 and ${t.hours} > 0 and ${t.actual} >= 0`),
+  ],
+);
+
 export const parts = pgTable('parts', {
   id: id(),
   partNo: varchar('part_no', { length: 60 }).notNull().unique(),

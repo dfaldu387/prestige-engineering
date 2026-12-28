@@ -33,7 +33,7 @@ export const DEFAULT_ROLES: readonly DefaultRoleDefinition[] = [
     locked: false,
     permissions: [
       'dashboard.view',
-      ...full('orders', 'jobs', 'quality', 'jobwork', 'dispatch', 'masters', 'people'),
+      ...full('orders', 'jobs', 'quality', 'jobwork', 'dispatch', 'masters', 'people', 'production'),
       'users.view',
       'users.create',
       'users.edit',
@@ -55,7 +55,7 @@ export const DEFAULT_ROLES: readonly DefaultRoleDefinition[] = [
     locked: false,
     permissions: [
       'dashboard.view',
-      ...full('orders', 'jobs', 'quality', 'jobwork', 'dispatch'),
+      ...full('orders', 'jobs', 'quality', 'jobwork', 'dispatch', 'production'),
       ...work('masters', 'people'),
       'users.view',
       'users.edit',
@@ -72,7 +72,7 @@ export const DEFAULT_ROLES: readonly DefaultRoleDefinition[] = [
     permissions: [
       'dashboard.view',
       ...work('quality', 'masters'),
-      ...see('orders', 'jobs', 'jobwork', 'dispatch'),
+      ...see('orders', 'jobs', 'jobwork', 'dispatch', 'production'),
       ...PROFILE_SELF_SERVICE,
     ],
   },
@@ -83,7 +83,7 @@ export const DEFAULT_ROLES: readonly DefaultRoleDefinition[] = [
     locked: false,
     permissions: [
       'dashboard.view',
-      ...work('jobs', 'jobwork', 'dispatch'),
+      ...work('jobs', 'jobwork', 'dispatch', 'production'),
       ...see('orders', 'quality', 'masters'),
       ...PROFILE_SELF_SERVICE,
     ],
@@ -96,7 +96,7 @@ export const DEFAULT_ROLES: readonly DefaultRoleDefinition[] = [
     permissions: [
       'dashboard.view',
       ...work('orders', 'dispatch', 'masters'),
-      ...see('jobs', 'quality', 'jobwork'),
+      ...see('jobs', 'quality', 'jobwork', 'production'),
       ...PROFILE_SELF_SERVICE,
     ],
   },
@@ -114,7 +114,7 @@ export const DEFAULT_ROLES: readonly DefaultRoleDefinition[] = [
     locked: false,
     permissions: [
       'dashboard.view',
-      ...see('orders', 'jobs', 'quality', 'jobwork', 'dispatch', 'masters'),
+      ...see('orders', 'jobs', 'quality', 'jobwork', 'dispatch', 'masters', 'production'),
       ...PROFILE_SELF_SERVICE,
     ],
   },

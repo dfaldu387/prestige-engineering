@@ -1,6 +1,7 @@
 export * from './constants/permissions.js';
 export * from './constants/roles.js';
 export * from './constants/workflow.js';
+export * from './lib/production.js';
 export * from './lib/quality.js';
 export * from './types/api.js';
 export * from './types/domain.js';

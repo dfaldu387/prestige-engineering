@@ -93,9 +93,13 @@ filesRouter.post(
 filesRouter.get(
   '/templates/:name',
   asyncRoute(async (req, res) => {
-    const name = parse(z.enum([...INSPECTION_KINDS, 'jobwork', 'attendance']), req.params.name);
+    const name = parse(z.enum([...INSPECTION_KINDS, 'jobwork', 'attendance', 'production']), req.params.name);
     const right: PermissionKey =
-      name === 'attendance' ? 'people.view' : name === 'jobwork' ? 'jobwork.view' : 'quality.view';
+      name === 'attendance'
+        ? 'people.view'
+        : name === 'jobwork' || name === 'production'
+          ? `${name}.view`
+          : 'quality.view';
     if (!actorHas(req, right)) throw errors.forbidden(`Missing permission: ${right}`);
     await send(res, TEMPLATE_DIR, `${name === 'finalqc' ? 'final' : name}-template.xlsx`);
   }),

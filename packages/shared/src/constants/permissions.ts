@@ -12,6 +12,7 @@ export const PERMISSION_MODULES = [
   'dispatch',
   'masters',
   'people',
+  'production',
   'users',
   'roles',
   'permissions',
@@ -42,6 +43,7 @@ export const PERMISSION_CATEGORIES: Record<PermissionModule, string> = {
   dispatch: 'Dispatch',
   masters: 'Masters',
   people: 'Employees & Attendance',
+  production: 'Production Report',
   users: 'User Management',
   roles: 'Role Management',
   permissions: 'Permission Management',
@@ -58,6 +60,7 @@ const ERP_RIGHTS: Array<[module: PermissionModule, view: string, edit: string, r
   ['dispatch', 'View dispatches', 'Record dispatches', 'Remove dispatches'],
   ['masters', 'View parts, parties, machines and instruments', 'Add and edit masters', 'Delete unused masters'],
   ['people', 'View employees and attendance', 'Edit employees and mark attendance', 'Delete unused employees'],
+  ['production', 'View daily production reports', 'Add and edit production reports', 'Delete production reports'],
 ];
 const ERP_PERMISSIONS: PermissionDefinition[] = ERP_RIGHTS.flatMap(([module, view, edit, remove]) =>
   (

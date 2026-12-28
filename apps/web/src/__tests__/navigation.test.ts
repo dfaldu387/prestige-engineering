@@ -26,7 +26,7 @@ describe('navigation visibility', () => {
   const everything = () => true;
   const nothing = () => false;
 
-  it('has each of AB Vigor’s modules once and no others', () => {
+  it('has each of AB Vigor’s modules once, then the production report they asked for, and no others', () => {
     const titles = NAV_ITEMS.filter((i) => !['users', 'access', 'settings'].includes(i.id)).map((i) => i.title);
     expect(titles).toEqual([
       'Overview',
@@ -44,6 +44,7 @@ describe('navigation visibility', () => {
       'Instrument master',
       'Employee master',
       'Attendance',
+      'Production report',
     ]);
   });
 

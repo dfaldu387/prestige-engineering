@@ -103,6 +103,7 @@
   header,
   button,
   nav,
+  [data-sonner-toaster],
   input[type='file'] {
     display: none !important;
   }
@@ -144,5 +145,28 @@
   }
   tr {
     break-inside: avoid;
+  }
+}
+
+/* The production report has up to 30 columns and is read by its colours. */
+@media print {
+  .production-sheet {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .production-sheet table {
+    table-layout: fixed;
+    font-size: 6.5pt;
+  }
+  .production-sheet th,
+  .production-sheet td {
+    padding: 2px 1px;
+    font-size: inherit;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .production-sheet tr > th:first-child {
+    width: 28mm;
+    position: static;
   }
 }

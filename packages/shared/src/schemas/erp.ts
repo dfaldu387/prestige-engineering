@@ -1,3 +1,4 @@
+import { MAX_PRODUCTION_RUNS } from '../lib/production.js';
 import { unreadable } from '../lib/quality.js';
 import { z } from 'zod';
 import {
@@ -443,6 +444,41 @@ export const attendanceSchema = z.object({
     .max(1000),
 });
 export type AttendanceInput = z.infer<typeof attendanceSchema>;
+
+/* ----------------------------- production report ----------------------------- */
+const positive = (label: string, max: number) =>
+  z.preprocess(
+    (v) => (v === '' || v === null ? undefined : v),
+    z.coerce
+      .number({ error: `${label} is required` })
+      .gt(0, `${label} must be more than 0`)
+      .max(max),
+  );
+/** One column of the paper report: one operator on one machine. */
+export const productionRunSchema = z.object({
+  operator: requiredText('Operator', 80),
+  isOt: z.boolean().default(false),
+  machine: requiredText('Machine', 40),
+  item: requiredText('Item', 200),
+  setup: optText(40),
+  cycleTime: positive('Cycle time', 86_400),
+  loadingTime: z.preprocess(blankToNull, z.coerce.number().min(0).max(86_400).nullable()),
+  hours: positive('Total hours', 24),
+  actual: requiredInt('Actual production', 0),
+  settingTime: hours,
+  breakdown: hours,
+  noElectricity: hours,
+  otHours: hours,
+});
+export type ProductionRunInput = z.infer<typeof productionRunSchema>;
+export const productionReportSchema = z.object({
+  date: dateField,
+  generatorNote: optText(200),
+  noOperatorNote: optText(200),
+  settingNote: optText(200),
+  runs: z.array(productionRunSchema).min(1, 'Add at least one machine').max(MAX_PRODUCTION_RUNS),
+});
+export type ProductionReportInput = z.infer<typeof productionReportSchema>;
 
 /* ------------------------------- list queries ------------------------------- */
 const flag = z

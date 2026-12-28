@@ -29,6 +29,13 @@
       "when": 1798446850723,
       "tag": "0003_sales_invoice_on_order",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798459555309,
+      "tag": "0004_production_report",
+      "breakpoints": true
     }
   ]
 }

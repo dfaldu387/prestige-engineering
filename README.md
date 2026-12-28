@@ -36,6 +36,8 @@ Buyer purchase order → Receiving QC → Cutting / Setup / Pipe QC → Jobwork 
 - Buyers and suppliers are added with **+ New** beside the field that asks for them.
 - Job cards and dispatch are built but switched off. Empty `HIDDEN_MODULES` in `packages/shared/src/constants/workflow.ts` to bring them back.
 - A report with a reading out of limits cannot be saved as accepted.
+- The daily CNC production report: typed in or imported from the shop's Excel sheet, with 100 % production and the
+  percentage worked out, and printed or exported in the same format.
 - Every report, the jobwork register and attendance export into the company's own Excel formats.
 - Every list downloads to Excel as filtered, and Settings exports all registers in one workbook. Reports and orders print.
 - Buyer POs, sales invoices and drawing dimensions can be read from a PDF or photo, in the browser.
