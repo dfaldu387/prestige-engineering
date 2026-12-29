@@ -70,37 +70,38 @@ const specs = (rows: SpecRow[]) =>
     )
     .join('; ');
 
-const parties = (kind: PartyKind, title: string) =>
-  register<Party>(
+/** Buyers and suppliers have a short form; the rest of the columns belong to processors. */
+const parties = (kind: PartyKind, title: string) => {
+  const more = (...columns: Array<[string, (p: Party) => CellValue]>) => (kind === 'processor' ? columns : []);
+  return register<Party>(
     title,
     'masters.view',
     '/masters/parties',
     [
       ['Code', (p) => p.code],
       ['Name', (p) => p.name],
-      ['Firm / company', (p) => p.companyName],
+      ...more(['Firm / company', (p) => p.companyName]),
       ['Contact person', (p) => p.contactPerson],
       ['Mobile', (p) => p.mobile],
-      ['Alternate mobile', (p) => p.altMobile],
+      ...more(['Alternate mobile', (p) => p.altMobile]),
       ['Email', (p) => p.email],
       ['GST', (p) => p.gst],
-      ['PAN', (p) => p.pan],
+      ...more(['PAN', (p) => p.pan]),
       ['Address', (p) => p.address],
       ['City', (p) => p.city],
       ['State', (p) => p.state],
-      ['PIN code', (p) => p.pinCode],
-      [kind === 'processor' ? 'Work done' : 'Category', (p) => p.category],
-      ...(kind === 'processor'
-        ? ([
-            ['Pending pcs', (p) => p.pendingPcs],
-            ['Pending kg', (p) => p.pendingKgs],
-          ] as Array<[string, (p: Party) => CellValue]>)
-        : []),
-      ['Status', status],
-      ['Remarks', (p) => p.remarks],
+      ...more(
+        ['PIN code', (p) => p.pinCode],
+        ['Work done', (p) => p.category],
+        ['Pending pcs', (p) => p.pendingPcs],
+        ['Pending kg', (p) => p.pendingKgs],
+        ['Status', status],
+        ['Remarks', (p) => p.remarks],
+      ),
     ],
     { kind },
   );
+};
 
 const inspections = (kind: InspectionKind) =>
   register<InspectionListItem>(

@@ -1,8 +1,28 @@
 import { sql, type SQL } from 'drizzle-orm';
 import type { Jobwork } from '@abvigor/shared';
-import { rowsOf } from '../../utils/query.js';
+import { SHOP_TODAY, natural, rowsOf, type SortColumns } from '../../utils/query.js';
 
-export const jobworkList = (where: SQL, limit: SQL = sql``): Promise<Array<Jobwork & { total: number }>> =>
+export const NEWEST_CHALLAN = sql`w.out_date desc, w.created_at desc`;
+/** Kilograms over or under what the pieces should weigh: on what came back once it has, else on what went out. */
+const WEIGHT_GAP = sql`case when r.pcs > 0 and r.kgs > 0 then r.kgs - r.pcs * w.weight_grams / 1000
+  else w.out_kgs - w.out_pcs * w.weight_grams / 1000 end`;
+export const JOBWORK_SORT: SortColumns = {
+  challan: natural(sql`w.challan_no`),
+  processor: natural(sql`v.name`),
+  part: natural(sql`p.part_no`),
+  out: sql`w.out_pcs`,
+  in: sql`coalesce(r.pcs, 0)`,
+  balance: sql`w.out_pcs - coalesce(r.pcs, 0)`,
+  gap: WEIGHT_GAP,
+  state: sql`case when coalesce(r.pcs, 0) >= w.out_pcs then case when w.invoice_received then 'Completed' else 'Invoice pending' end
+    when w.due_date < ${SHOP_TODAY} then 'Overdue' when r.pcs > 0 then 'Part received' else 'Outside' end`,
+};
+
+export const jobworkList = (
+  where: SQL,
+  limit: SQL = sql``,
+  order: SQL = NEWEST_CHALLAN,
+): Promise<Array<Jobwork & { total: number }>> =>
   rowsOf(sql`
     select w.id, w.challan_no as "challanNo", w.out_date::text as "outDate", w.job_id as "jobId", j.job_no as "jobNo",
       w.processor_id as "processorId", v.name as "processorName", w.part_id as "partId", p.part_no as "partNo",
@@ -24,4 +44,4 @@ export const jobworkList = (where: SQL, limit: SQL = sql``): Promise<Array<Jobwo
       from jobwork_receipts x where x.jobwork_id = w.id
     ) r on true
     where ${where}
-    order by w.out_date desc, w.created_at desc ${limit}`);
+    order by ${order} ${limit}`);

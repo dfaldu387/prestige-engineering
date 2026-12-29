@@ -6,9 +6,9 @@ import { FieldGrid, RecordDialog, type FieldDef } from '../../components/common/
 import { useAuth } from '../../hooks/use-auth';
 import { api } from '../../lib/api';
 import { byName, withSaved } from '../../lib/erp';
-import { withStatusText } from './simple-pages';
+import { partyFields, withStatusText } from './simple-pages';
 
-/** A buyer or supplier drop-down that can also add and correct the names in it, so they need no page of their own. */
+/** A buyer or supplier drop-down that can also add and correct the names in it without leaving the form. */
 export function partyField(
   form: UseFormReturn<FieldValues>,
   kind: Exclude<PartyKind, 'processor'>,
@@ -16,11 +16,13 @@ export function partyField(
   saved: { id: string | null | undefined; name: string | null | undefined },
   field: Pick<FieldDef, 'name' | 'label' | 'required' | 'wide'>,
 ): FieldDef {
+  const what = PARTY_LABELS[kind].toLowerCase();
+  const options = withSaved(byName(parties), saved.id, saved.name);
   return {
     ...field,
     type: 'select',
-    placeholder: field.required ? `Select ${PARTY_LABELS[kind].toLowerCase()}` : 'Not set',
-    options: withSaved(byName(parties), saved.id, saved.name),
+    placeholder: options.length ? (field.required ? `Select ${what}` : 'Not set') : `No ${what}s added yet`,
+    options,
     extra: <PartyLinks form={form} kind={kind} name={field.name} parties={parties} />,
   };
 }
@@ -69,21 +71,7 @@ function PartyLinks({
             toast.success('Saved');
           }}
         >
-          {(inner) => (
-            <FieldGrid
-              form={inner}
-              fields={[
-                { name: 'name', label: `${PARTY_LABELS[kind]} name`, required: true, wide: true },
-                { name: 'contactPerson', label: 'Contact person' },
-                { name: 'mobile', label: 'Mobile' },
-                { name: 'gst', label: 'GST number' },
-                { name: 'email', label: 'Email', type: 'email' },
-                { name: 'city', label: 'City' },
-                { name: 'state', label: 'State' },
-                { name: 'address', label: 'Address', type: 'textarea' },
-              ]}
-            />
-          )}
+          {(inner) => <FieldGrid form={inner} fields={partyFields(kind)} />}
         </RecordDialog>
       ) : null}
     </span>

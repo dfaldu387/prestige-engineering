@@ -1,6 +1,5 @@
 import type { Request } from 'express';
-import { and, asc, desc, count, eq, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
-import type { PgColumn } from 'drizzle-orm/pg-core';
+import { and, asc, count, eq, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import {
   SUPER_ADMIN_ROLE_SLUG,
   type AdminListItem,
@@ -11,6 +10,7 @@ import {
 import { db, withTransaction, type Tx } from '../../database/db.js';
 import { adminRoles, admins, roles, sessions } from '../../database/schema.js';
 import { errors } from '../../utils/errors.js';
+import { natural, sortOrder, type SortColumns } from '../../utils/query.js';
 import { isUniqueViolation } from '../../utils/db-errors.js';
 import { hashPassword } from '../../utils/crypto.js';
 import { logActivity } from '../../utils/audit.js';
@@ -26,12 +26,14 @@ import {
 import { authRepository } from '../auth/auth.repository.js';
 
 /** Whitelist of sortable columns. Anything else falls back to createdAt. */
-const SORTABLE: Record<string, PgColumn> = {
-  fullName: admins.fullName,
-  email: admins.email,
-  createdAt: admins.createdAt,
-  lastLoginAt: admins.lastLoginAt,
-  status: admins.status,
+const SORTABLE: SortColumns = {
+  fullName: natural(sql`${admins.fullName}`),
+  email: sql`lower(${admins.email})`,
+  createdAt: sql`${admins.createdAt}`,
+  lastLoginAt: sql`${admins.lastLoginAt}`,
+  status: sql`${admins.status}`,
+  roles: sql`(select string_agg(r.name, ', ' order by r.name) from admin_roles x join roles r on r.id = x.role_id
+    where x.admin_id = ${admins.id} and r.deleted_at is null)`,
 };
 
 async function rolesForAdmins(adminIds: string[]) {
@@ -117,15 +119,12 @@ export const usersService = {
     }
     const where = and(...conditions);
 
-    const sortColumn: PgColumn = (params.sortBy && SORTABLE[params.sortBy]) || admins.createdAt;
-    const order = params.sortDir === 'asc' ? asc(sortColumn) : desc(sortColumn);
-
     const [{ value }] = await db.select({ value: count() }).from(admins).where(where);
     const rows = await db
       .select()
       .from(admins)
       .where(where)
-      .orderBy(order, asc(admins.id))
+      .orderBy(sortOrder(params, SORTABLE, sql`${admins.createdAt} desc, ${admins.id}`))
       .limit(params.pageSize)
       .offset((params.page - 1) * params.pageSize);
 

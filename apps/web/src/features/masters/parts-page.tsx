@@ -13,6 +13,7 @@ import {
   type Part,
 } from '@abvigor/shared';
 import { AttachmentLinks, AttachmentsField } from '../../components/common/attachments';
+import { FormLoadError, noneYet } from '../../components/common/master-help';
 import { ACTIVE_FILTER, ListPage, Stacked } from '../../components/common/list-page';
 import { MoreDetails } from '../../components/common/more-details';
 import { FieldGrid, FieldInput, RecordDialog, errorAt } from '../../components/common/record-dialog';
@@ -51,6 +52,7 @@ export function PartsPage() {
         columns={[
           {
             key: 'part',
+            sort: true,
             header: 'Part',
             cell: (p) => (
               <Stacked
@@ -66,12 +68,14 @@ export function PartsPage() {
           },
           {
             key: 'buyer',
+            sort: true,
             header: 'Buyer',
             cell: (p) => <Stacked top={p.customerName ?? '—'} sub={p.customerPartNo} />,
           },
-          { key: 'grade', header: 'Grade', cell: (p) => p.grade ?? '—', hideBelow: 'md' },
+          { key: 'grade', sort: true, header: 'Grade', cell: (p) => p.grade ?? '—', hideBelow: 'md' },
           {
             key: 'weight',
+            sort: true,
             header: 'g / pc',
             cell: (p) => p.weightGrams ?? '—',
             className: 'text-right',
@@ -79,6 +83,7 @@ export function PartsPage() {
           },
           {
             key: 'specs',
+            sort: true,
             header: 'Specifications',
             cell: (p) => `${p.setupSpecs.length} setup · ${p.finalSpecs.length} final`,
             hideBelow: 'lg',
@@ -109,7 +114,15 @@ function PartDialog({ id, onClose }: { id: string | null; onClose: () => void })
   const lookups = useLookups();
   const saved = useRecord<Part & { instrumentChanges: InstrumentChange[] }>(id ? `/masters/parts/${id}` : null);
   const part = saved.data;
-  if (!lookups.data || (id && (!part || saved.isFetching))) return null;
+  const failed = lookups.error ?? saved.error;
+  if (!lookups.data || (id && (!part || saved.isFetching)))
+    return failed ? (
+      <FormLoadError
+        error={failed}
+        onRetry={() => void Promise.all([lookups.refetch(), id ? saved.refetch() : null])}
+        onClose={onClose}
+      />
+    ) : null;
   const { customers, suppliers, processes } = lookups.data;
   return (
     <RecordDialog
@@ -336,11 +349,23 @@ function Specs({
                         form.setValue(at('instrument'), next ? `${next.code} ${next.name}` : '');
                       }}
                     >
-                      <option value="">{(!picked && String(form.watch(at('instrument')) ?? '')) || 'Not set'}</option>
+                      <option value="">
+                        {(!picked && String(form.watch(at('instrument')) ?? '')) ||
+                          (instruments.length ? 'Not set' : noneYet('instruments'))}
+                      </option>
+                      {picked && !instruments.some((x) => x.id === picked) ? (
+                        <option value={picked}>
+                          {String(form.watch(at('instrument')) ?? '') || 'Saved instrument'}
+                        </option>
+                      ) : null}
                       {instruments.map((x) => (
                         <option key={x.id} value={x.id} disabled={x.id !== picked && !instrumentUsable(x, today)}>
                           {x.code} · {x.name}
-                          {instrumentUsable(x, today) ? '' : ' (calibration expired)'}
+                          {instrumentUsable(x, today)
+                            ? ''
+                            : x.nextDue
+                              ? ' (calibration expired)'
+                              : ' (not calibrated yet)'}
                         </option>
                       ))}
                     </Select>

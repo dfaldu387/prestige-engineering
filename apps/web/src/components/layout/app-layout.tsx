@@ -5,7 +5,7 @@ import { Breadcrumbs, TopNavbar } from './top-navbar';
 /** The authenticated shell: sidebar, navbar, breadcrumbs for small screens, and the routed page. */
 export function AppLayout() {
   return (
-    <div className="flex min-h-screen bg-background">
+    <div className="flex min-h-[calc(100vh-var(--bar))] bg-background">
       <AppSidebar />
       <MobileSidebar />
       <div className="flex min-w-0 flex-1 flex-col">

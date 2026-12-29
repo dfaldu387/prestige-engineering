@@ -167,7 +167,7 @@ export function AppSidebar() {
     <aside
       data-collapsed={collapsed}
       className={cn(
-        'sticky top-0 z-40 hidden h-screen shrink-0 flex-col border-r border-border bg-card transition-[width] duration-200 ease-out md:flex',
+        'sticky top-[var(--bar)] z-40 hidden h-[calc(100vh-var(--bar))] shrink-0 flex-col border-r border-border bg-card transition-[width] duration-200 ease-out md:flex',
         collapsed ? 'w-16' : 'w-60',
       )}
       aria-label="Sidebar"

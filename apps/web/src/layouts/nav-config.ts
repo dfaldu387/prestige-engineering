@@ -1,4 +1,5 @@
 import {
+  Building2,
   CalendarCheck,
   Cog,
   Factory,
@@ -18,6 +19,7 @@ import {
   Truck,
   Users,
   UsersRound,
+  Warehouse,
   Workflow,
   type LucideIcon,
 } from 'lucide-react';
@@ -41,6 +43,7 @@ export interface NavItem {
  */
 export const NAV_ITEMS: NavItem[] = [
   { id: 'dashboard', title: 'Overview', icon: LayoutDashboard, to: '/dashboard', permissions: ['dashboard.view'] },
+  { id: 'buyers', title: 'Buyer master', icon: Building2, to: '/masters/buyers', permissions: ['masters.view'] },
   { id: 'orders', title: 'Buyer purchase orders', icon: FileText, to: '/orders', permissions: ['orders.view'] },
   { id: 'jobwork', title: 'Jobwork', icon: Truck, to: '/jobwork', permissions: ['jobwork.view'] },
   {
@@ -48,6 +51,13 @@ export const NAV_ITEMS: NavItem[] = [
     title: 'Processor master',
     icon: Factory,
     to: '/masters/processors',
+    permissions: ['masters.view'],
+  },
+  {
+    id: 'suppliers',
+    title: 'Supplier master',
+    icon: Warehouse,
+    to: '/masters/suppliers',
     permissions: ['masters.view'],
   },
   {

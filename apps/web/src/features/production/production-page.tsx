@@ -37,10 +37,16 @@ export function ProductionPage() {
       }}
       onRowClick={(p) => navigate(`/production/${p.id}`)}
       columns={[
-        { key: 'date', header: 'Date', cell: (p) => <Stacked top={formatDay(p.date)} sub={weekday(p.date)} /> },
-        { key: 'runs', header: 'Machine runs', cell: (p) => p.runs, className: 'text-right tabular-nums' },
+        {
+          key: 'date',
+          sort: true,
+          header: 'Date',
+          cell: (p) => <Stacked top={formatDay(p.date)} sub={weekday(p.date)} />,
+        },
+        { key: 'runs', sort: true, header: 'Machine runs', cell: (p) => p.runs, className: 'text-right tabular-nums' },
         {
           key: 'hours',
+          sort: true,
           header: 'Machine hours',
           cell: (p) => p.hours.toFixed(2),
           className: 'text-right tabular-nums',
@@ -48,6 +54,7 @@ export function ProductionPage() {
         },
         {
           key: 'ot',
+          sort: true,
           header: 'OT hours',
           cell: (p) => p.otHours.toFixed(2),
           className: 'text-right tabular-nums',
@@ -55,18 +62,21 @@ export function ProductionPage() {
         },
         {
           key: 'actual',
+          sort: true,
           header: 'Actual production',
           cell: (p) => formatNumber(p.actual),
           className: 'text-right tabular-nums',
         },
         {
           key: 'target',
+          sort: true,
           header: '100% production',
           cell: (p) => formatNumber(Math.round(p.target)),
           className: 'text-right tabular-nums',
         },
         {
           key: 'rate',
+          sort: true,
           header: 'Production in %',
           cell: (p) => (
             <span className={cn('rounded px-1.5 py-0.5 font-medium', BAND[productionBand(p.actual / p.target)])}>
@@ -75,7 +85,7 @@ export function ProductionPage() {
           ),
           className: 'text-right tabular-nums',
         },
-        { key: 'low', header: 'Runs under 90%', cell: (p) => p.low, className: 'text-right tabular-nums' },
+        { key: 'low', sort: true, header: 'Runs under 90%', cell: (p) => p.low, className: 'text-right tabular-nums' },
       ]}
     />
   );

@@ -490,6 +490,9 @@ export const erpListSchema = pageQuerySchema.extend({
   pageSize: z.coerce.number().int().min(1).max(500).default(20),
   search: z.string().trim().max(100).default(''),
   includeInactive: flag,
+  /** The column a list is sorted by; each list knows its own and falls back to its usual order. */
+  sortBy: optQuery(z.string().max(40)),
+  sortDir: z.enum(['asc', 'desc']).default('asc'),
 });
 export const partyQuerySchema = erpListSchema.extend({
   city: optQuery(z.string().trim().max(80)),

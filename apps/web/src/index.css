@@ -25,6 +25,8 @@
     --destructive: 2 68% 43%;
     --destructive-foreground: 0 0% 100%;
     --success: 152 60% 29%;
+    /* Height of the development bar. */
+    --bar: 1.625rem;
     --warning: 34 88% 36%;
     --border: 220 10% 87%;
     --input: 220 9% 78%;
@@ -95,9 +97,11 @@
 
 /* On paper only the record itself: no menus, buttons or shadows, and wide tables shrink to fit. */
 @media print {
+  /* No page margin: that is where the browser prints the address, date and page title. The margin is on the
+     content instead, repeated on every page. */
   @page {
     size: A4 landscape;
-    margin: 10mm;
+    margin: 0;
   }
   aside,
   header,
@@ -107,9 +111,15 @@
   input[type='file'] {
     display: none !important;
   }
+  body,
+  .bg-background {
+    background: #fff !important;
+  }
   #main {
     max-width: none;
-    padding: 0;
+    padding: 12.5mm; /* 10mm after the zoom */
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
     zoom: 0.8;
   }
   table input,

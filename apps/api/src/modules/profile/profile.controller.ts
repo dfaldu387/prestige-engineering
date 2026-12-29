@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import { changePasswordSchema, pageQuerySchema, profileUpdateSchema } from '@abvigor/shared';
+import { changePasswordSchema, listQuerySchema, profileUpdateSchema } from '@abvigor/shared';
 import { parse } from '../../middleware/validate.js';
 import { errors } from '../../utils/errors.js';
 import { sendOk } from '../../utils/response.js';
@@ -47,8 +47,7 @@ export const profileController = {
   },
 
   async loginHistory(req: Request, res: Response) {
-    const { page, pageSize } = parse(pageQuerySchema, req.query);
-    const result = await profileService.loginHistory(req.auth!.adminId, page, pageSize);
+    const result = await profileService.loginHistory(req.auth!.adminId, parse(listQuerySchema, req.query));
     sendOk(res, result.items, 200, result.meta);
   },
 

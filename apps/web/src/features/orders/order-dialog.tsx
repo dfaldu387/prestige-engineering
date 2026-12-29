@@ -3,6 +3,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { CURRENCIES, UNITS, buyerOrderSchema, type Attachment, type BuyerOrder, type Lookups } from '@abvigor/shared';
 import { AttachmentsField, uploadFile } from '../../components/common/attachments';
+import { FormLoadError, MasterHelp } from '../../components/common/master-help';
 import { FieldGrid, FieldInput, RecordDialog, errorAt } from '../../components/common/record-dialog';
 import { ScanBox } from '../../components/common/scan-box';
 import { Button } from '../../components/ui/button';
@@ -32,7 +33,10 @@ export function OrderDialog({
   onSaved?: (id: string) => void;
 }) {
   const lookups = useLookups();
-  if (!lookups.data) return null;
+  if (!lookups.data)
+    return lookups.error ? (
+      <FormLoadError error={lookups.error} onRetry={() => void lookups.refetch()} onClose={onClose} />
+    ) : null;
   const { customers, parts } = lookups.data;
   return (
     <RecordDialog
@@ -156,6 +160,7 @@ function Lines({
                         label: 'Part',
                         type: 'select',
                         placeholder: 'Select part',
+                        master: 'parts',
                         options,
                         onChange: (v: string) => choosePart(i, v),
                       },
@@ -198,6 +203,7 @@ function Lines({
           </tbody>
         </table>
       </div>
+      {parts.length ? null : <MasterHelp master="parts" />}
       {general ? <p className="text-xs font-medium text-destructive">{general}</p> : null}
       <div className="mt-1.5 flex gap-2">
         <Button type="button" variant="outline" size="sm" onClick={() => append(BLANK)}>

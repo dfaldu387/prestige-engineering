@@ -1,8 +1,22 @@
 import { sql, type SQL } from 'drizzle-orm';
 import type { Dispatch } from '@abvigor/shared';
-import { rowsOf } from '../../utils/query.js';
+import { natural, rowsOf, type SortColumns } from '../../utils/query.js';
 
-export const dispatchList = (where: SQL, limit: SQL = sql``): Promise<Array<Dispatch & { total: number }>> =>
+export const NEWEST_DISPATCH = sql`d.date desc, d.created_at desc`;
+export const DISPATCH_SORT: SortColumns = {
+  invoice: natural(sql`d.invoice_no`),
+  buyer: natural(sql`coalesce(c.name, pc.name)`),
+  part: natural(sql`p.part_no`),
+  job: natural(sql`j.job_no`),
+  qty: sql`d.qty`,
+  vehicle: natural(sql`d.vehicle_no`),
+};
+
+export const dispatchList = (
+  where: SQL,
+  limit: SQL = sql``,
+  order: SQL = NEWEST_DISPATCH,
+): Promise<Array<Dispatch & { total: number }>> =>
   rowsOf(sql`
     select d.id, d.date::text as date, d.job_id as "jobId", j.job_no as "jobNo", p.part_no as "partNo",
       p.name as "partName", coalesce(c.name, pc.name) as "customerName", o.id as "orderId", o.po_no as "poNo", d.qty,
@@ -15,4 +29,4 @@ export const dispatchList = (where: SQL, limit: SQL = sql``): Promise<Array<Disp
     left join buyer_orders o on o.id = l.order_id
     left join parties c on c.id = o.customer_id
     where ${where}
-    order by d.date desc, d.created_at desc ${limit}`);
+    order by ${order} ${limit}`);

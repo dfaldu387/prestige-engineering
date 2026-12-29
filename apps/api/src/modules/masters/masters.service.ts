@@ -24,7 +24,7 @@ import {
   type ProcessInput,
   type SpecRow,
 } from '@abvigor/shared';
-import type { Tx } from '../../database/db.js';
+import { db, type Tx } from '../../database/db.js';
 import {
   calibrations,
   employees,
@@ -36,20 +36,77 @@ import {
   processes,
 } from '../../database/schema.js';
 import { errors } from '../../utils/errors.js';
-import { fieldError, matches, nextNumber, refuseFutureDate, rowsOf, shopToday } from '../../utils/query.js';
+import {
+  SHOP_TODAY,
+  fieldError,
+  matches,
+  natural,
+  nextNumber,
+  refuseFutureDate,
+  rowsOf,
+  shopToday,
+  sortOrder,
+  type SortColumns,
+} from '../../utils/query.js';
 import { change } from '../../utils/record.js';
 import { paginationMeta } from '../../utils/response.js';
 
 const page = (q: ErpListQuery) => sql`limit ${q.pageSize} offset ${(q.page - 1) * q.pageSize}`;
 
 /** One page of a hand-written select, with the total. */
-async function paged<T>(select: SQL, order: SQL, q: ErpListQuery) {
+async function paged<T>(select: SQL, columns: SortColumns, usual: SQL, q: ErpListQuery) {
   const rows = await rowsOf<T & { total: number }>(
-    sql`select x.*, (count(*) over ())::int as total from (${select}) x order by ${order} ${page(q)}`,
+    sql`select x.*, (count(*) over ())::int as total from (${select}) x order by ${sortOrder(q, columns, usual)} ${page(q)}`,
   );
   const items = rows.map(({ total: _total, ...row }) => row as unknown as T);
   return { items, meta: paginationMeta(q.page, q.pageSize, rows[0]?.total ?? 0) };
 }
+
+/* Sortable columns of each list, under the names its table uses. */
+const PARTY_SORT: SortColumns = {
+  name: natural(sql`name`),
+  contact: natural(sql`"contactPerson"`),
+  email: sql`lower(email)`,
+  gst: sql`gst`,
+  city: natural(sql`nullif(concat_ws(', ', city, state), '')`),
+  category: natural(sql`category`),
+  balance: sql`"pendingPcs"`,
+};
+const MACHINE_SORT: SortColumns = {
+  number: natural(sql`number`),
+  type: natural(sql`type`),
+  location: natural(sql`location`),
+};
+const PROCESS_SORT: SortColumns = {
+  name: natural(sql`name`),
+  category: natural(sql`category`),
+  sequence: sql`sequence`,
+};
+const EMPLOYEE_SORT: SortColumns = {
+  name: natural(sql`name`),
+  department: natural(sql`department`),
+  mobile: sql`mobile`,
+  shift: natural(sql`shift`),
+  joined: sql`"joinDate"`,
+};
+const INSTRUMENT_SORT: SortColumns = {
+  code: natural(sql`code`),
+  type: natural(sql`type`),
+  location: natural(sql`coalesce(custodian, location)`),
+  last: sql`"lastCalibrated"`,
+  due: sql`"nextDue"`,
+  // Overdue first, then due soon, in calibration, never calibrated, under repair and inactive.
+  state: sql`case status when 'inactive' then 6 when 'under_repair' then 5 else
+    case when "nextDue" is null then 4 when "nextDue"::date < ${SHOP_TODAY} then 1
+         when "nextDue"::date <= ${SHOP_TODAY} + 30 then 2 else 3 end end`,
+};
+const PART_SORT: SortColumns = {
+  part: natural(sql`"partNo"`),
+  buyer: natural(sql`"customerName"`),
+  grade: natural(sql`grade`),
+  weight: sql`"weightGrams"`,
+  specs: sql`jsonb_array_length("setupSpecs") + jsonb_array_length("finalSpecs")`,
+};
 
 const PARTY = sql`p.id, p.kind, p.code, p.name, p.company_name as "companyName", p.contact_person as "contactPerson",
   p.mobile, p.alt_mobile as "altMobile", p.email, p.gst, p.pan, p.address, p.city, p.state, p.pin_code as "pinCode",
@@ -129,6 +186,7 @@ export const mastersService = {
             and ${matches(q.search, sql`p.name`, sql`p.code`, sql`p.company_name`, sql`p.gst`, sql`p.mobile`, sql`p.city`, sql`p.category`)}
             and ${q.city ? sql`lower(p.city) = lower(${q.city})` : sql`true`}
             and ${q.category ? sql`lower(p.category) = lower(${q.category})` : sql`true`}`,
+      PARTY_SORT,
       sql`"isActive" desc, lower(name)`,
       q,
     );
@@ -160,6 +218,7 @@ export const mastersService = {
     paged<Machine>(
       sql`select ${MACHINE} from machines where (${q.includeInactive} or is_active)
           and ${matches(q.search, sql`number`, sql`name`, sql`type`, sql`location`)}`,
+      MACHINE_SORT,
       sql`"isActive" desc, number`,
       q,
     ),
@@ -167,6 +226,7 @@ export const mastersService = {
     paged<Process>(
       sql`select ${PROCESS} from processes where (${q.includeInactive} or is_active)
           and ${matches(q.search, sql`name`, sql`category`)}`,
+      PROCESS_SORT,
       sql`"isActive" desc, sequence, name`,
       q,
     ),
@@ -174,6 +234,7 @@ export const mastersService = {
     paged<Employee>(
       sql`select ${EMPLOYEE} from employees where (${q.includeInactive} or is_active)
           and ${matches(q.search, sql`code`, sql`name`, sql`department`, sql`designation`, sql`mobile`)}`,
+      EMPLOYEE_SORT,
       sql`"isActive" desc, lower(name)`,
       q,
     ),
@@ -234,6 +295,7 @@ export const mastersService = {
     const { items, meta } = await paged<Omit<Instrument, 'calibration'>>(
       sql`select ${INSTRUMENT} from instruments where (${q.includeInactive} or status <> 'inactive')
           and ${matches(q.search, sql`code`, sql`name`, sql`type`, sql`serial_no`, sql`manufacturer`, sql`gauge_id_no`)}`,
+      INSTRUMENT_SORT,
       sql`"nextDue" nulls last, code`,
       q,
     );
@@ -286,6 +348,7 @@ export const mastersService = {
     paged<Part>(
       sql`select ${PART} ${PART_FROM} where (${q.includeInactive} or t.is_active)
           and ${matches(q.search, sql`t.part_no`, sql`t.name`, sql`t.grade`, sql`t.customer_part_no`, sql`t.drawing_no`, sql`c.name`)}`,
+      PART_SORT,
       sql`"isActive" desc, "partNo"`,
       q,
     ),
@@ -337,12 +400,17 @@ export const mastersService = {
     ),
 
   /** Deletes a master record that nothing refers to; used ones are refused and should be made inactive. */
-  remove(
+  async remove(
     table: 'parties' | 'machines' | 'processes' | 'instruments' | 'employees' | 'parts',
     id: string,
     req: Request,
   ) {
-    const inUse = 'This record is already used. Mark it inactive instead.';
+    // Buyers and suppliers have no status on their form, so they are not told to use it.
+    const [party] = table === 'parties' ? await db.select().from(parties).where(eq(parties.id, id)) : [];
+    const inUse =
+      party && party.kind !== 'processor'
+        ? 'This record is already used, so it cannot be deleted.'
+        : 'This record is already used. Mark it inactive instead.';
     return change(req, 'master.deleted', { inUse }, async (tx) => {
       const name = table === 'parts' ? sql`part_no` : sql`name`;
       const [row] = await rowsOf<{ ref: string }>(

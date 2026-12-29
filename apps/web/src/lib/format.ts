@@ -11,6 +11,23 @@ export function formatDay(day: string | null | undefined): string {
   return day ? day.split('-').reverse().join('-') : '—';
 }
 
+const utc = (day: string) => new Date(`${day}T00:00:00Z`);
+const isoDay = (d: Date) => d.toISOString().slice(0, 10);
+
+export function addDays(day: string, days: number): string {
+  const d = utc(day);
+  d.setUTCDate(d.getUTCDate() + days);
+  return isoDay(d);
+}
+
+/** 31 January + 1 month is the last day of February, not 3 March. */
+export function addMonths(day: string, months: number): string {
+  const d = utc(day);
+  const target = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + months + 1, 0));
+  target.setUTCDate(Math.min(d.getUTCDate(), target.getUTCDate()));
+  return isoDay(target);
+}
+
 /** Today's date at the shop (IST) as YYYY-MM-DD, for date inputs. */
 export function shopToday(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());

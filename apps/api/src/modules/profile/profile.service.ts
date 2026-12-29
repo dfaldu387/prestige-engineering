@@ -1,9 +1,10 @@
 import type { Request } from 'express';
-import { and, desc, eq, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, eq, isNull, ne, or, sql } from 'drizzle-orm';
 import type { ChangePasswordInput, PaginationMeta, ProfileUpdateInput, SessionItem } from '@abvigor/shared';
 import { db, withTransaction } from '../../database/db.js';
 import { admins, loginAttempts } from '../../database/schema.js';
 import { errors } from '../../utils/errors.js';
+import { natural, sortOrder, type SortColumns } from '../../utils/query.js';
 import { hashPassword, verifyPassword } from '../../utils/crypto.js';
 import { logActivity } from '../../utils/audit.js';
 import { paginationMeta } from '../../utils/response.js';
@@ -17,6 +18,12 @@ async function requireAdmin(adminId: string) {
   if (!row) throw errors.notFound('Profile');
   return row;
 }
+
+const LOGIN_SORT: SortColumns = {
+  when: sql`${loginAttempts.createdAt}`,
+  result: sql`case when ${loginAttempts.success} then '' else ${loginAttempts.failureReason} end`,
+  ip: natural(sql`${loginAttempts.ipAddress}`),
+};
 
 export const profileService = {
   async getProfile(adminId: string) {
@@ -179,7 +186,8 @@ export const profileService = {
     });
   },
 
-  async loginHistory(adminId: string, page: number, pageSize: number) {
+  async loginHistory(adminId: string, q: { page: number; pageSize: number; sortBy?: string; sortDir: 'asc' | 'desc' }) {
+    const { page, pageSize } = q;
     const me = await requireAdmin(adminId);
     const where = or(eq(loginAttempts.adminId, adminId), eq(loginAttempts.email, me.email));
     const [{ total }] = await db
@@ -190,7 +198,7 @@ export const profileService = {
       .select()
       .from(loginAttempts)
       .where(where)
-      .orderBy(desc(loginAttempts.createdAt))
+      .orderBy(sortOrder(q, LOGIN_SORT, sql`${loginAttempts.createdAt} desc`))
       .limit(pageSize)
       .offset((page - 1) * pageSize);
     const meta: PaginationMeta = paginationMeta(page, pageSize, Number(total));

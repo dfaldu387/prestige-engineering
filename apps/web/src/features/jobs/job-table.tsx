@@ -7,18 +7,31 @@ import { JOB_BADGE } from '../../lib/erp';
 import { formatDay, formatNumber } from '../../lib/format';
 
 export const JOB_COLUMNS: Column<JobListItem>[] = [
-  { key: 'job', header: 'Job card', cell: (j) => <Stacked top={j.jobNo} sub={formatDay(j.startDate)} /> },
-  { key: 'part', header: 'Part', cell: (j) => <Stacked top={j.partNo} sub={j.partName} /> },
+  {
+    key: 'job',
+    sort: (j) => j.jobNo,
+    header: 'Job card',
+    cell: (j) => <Stacked top={j.jobNo} sub={formatDay(j.startDate)} />,
+  },
+  { key: 'part', sort: (j) => j.partNo, header: 'Part', cell: (j) => <Stacked top={j.partNo} sub={j.partName} /> },
   {
     key: 'buyer',
+    sort: (j) => j.customerName,
     header: 'Buyer / PO',
     cell: (j) => <Stacked top={j.customerName ?? 'For stock'} sub={j.poNo} />,
     hideBelow: 'md',
   },
-  { key: 'qty', header: 'Quantity', cell: (j) => formatNumber(j.qty), className: 'text-right tabular-nums' },
+  {
+    key: 'qty',
+    sort: (j) => j.qty,
+    header: 'Quantity',
+    cell: (j) => formatNumber(j.qty),
+    className: 'text-right tabular-nums',
+  },
   { key: 'stages', header: 'Progress', cell: (j) => <StageDots stages={j.stages} />, hideBelow: 'md' },
   {
     key: 'now',
+    sort: (j) => j.current ?? j.status,
     header: 'Next',
     cell: (j) =>
       j.status === 'open' ? (
@@ -29,6 +42,7 @@ export const JOB_COLUMNS: Column<JobListItem>[] = [
   },
   {
     key: 'due',
+    sort: (j) => j.dueDate,
     header: 'Due',
     cell: (j) => (
       <span className={j.late ? 'font-medium text-destructive' : undefined}>

@@ -60,18 +60,31 @@ export function InstrumentsPage() {
         searchPlaceholder="Search ID, name or serial no."
         empty={{ title: 'No instruments yet', action: add }}
         columns={[
-          { key: 'code', header: 'Instrument', cell: (i) => <Stacked top={i.code} sub={i.name} /> },
+          { key: 'code', sort: true, header: 'Instrument', cell: (i) => <Stacked top={i.code} sub={i.name} /> },
           {
             key: 'type',
+            sort: true,
             header: 'Category',
             cell: (i) => (
               <Stacked top={i.type} sub={[i.gaugeType, i.threadSpec, i.range].filter(Boolean).join(' · ')} />
             ),
           },
-          { key: 'location', header: 'Kept with', cell: (i) => i.custodian ?? i.location ?? '—', hideBelow: 'lg' },
-          { key: 'last', header: 'Last calibrated', cell: (i) => formatDay(i.lastCalibrated), hideBelow: 'md' },
-          { key: 'due', header: 'Next due', cell: (i) => formatDay(i.nextDue) },
-          { key: 'state', header: 'Status', cell: (i) => <StatePill badge={calibrationPill(i)} /> },
+          {
+            key: 'location',
+            sort: true,
+            header: 'Kept with',
+            cell: (i) => i.custodian ?? i.location ?? '—',
+            hideBelow: 'lg',
+          },
+          {
+            key: 'last',
+            sort: true,
+            header: 'Last calibrated',
+            cell: (i) => formatDay(i.lastCalibrated),
+            hideBelow: 'md',
+          },
+          { key: 'due', sort: true, header: 'Next due', cell: (i) => formatDay(i.nextDue) },
+          { key: 'state', sort: true, header: 'Status', cell: (i) => <StatePill badge={calibrationPill(i)} /> },
           {
             key: 'actions',
             header: <span className="sr-only">Actions</span>,

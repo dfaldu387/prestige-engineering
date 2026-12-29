@@ -18,7 +18,7 @@ import { Input } from '../../components/ui/input';
 import { useAuth } from '../../hooks/use-auth';
 import { api } from '../../lib/api';
 import { exportAttendance } from '../../lib/excel/reports';
-import { formatNumber, shopToday } from '../../lib/format';
+import { addDays, formatNumber, shopToday } from '../../lib/format';
 import { cn } from '../../lib/utils';
 
 interface Month {
@@ -41,9 +41,6 @@ const COLOR: Record<AttendanceCode, string> = {
   L: 'bg-amber-600 text-white',
   HD: 'bg-sky-700 text-white',
 };
-
-const addDays = (day: string, n: number) =>
-  new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 export function AttendancePage() {
   const [day, setDay] = useState(shopToday());
@@ -96,6 +93,7 @@ export function AttendancePage() {
           type="date"
           aria-label="Date"
           className="w-40"
+          required
           max={shopToday()}
           value={day}
           onChange={(e) => e.target.value && setDay(e.target.value)}
@@ -247,7 +245,7 @@ function DaySheet({ day, people, rows }: { day: string; people: RosterEmployee[]
         </table>
       </div>
       {dirty ? (
-        <div className="sticky bottom-0 flex items-center justify-end gap-2 border-t border-border bg-card p-2.5">
+        <div className="sticky bottom-0 flex print:hidden items-center justify-end gap-2 border-t border-border bg-card p-2.5">
           <span className="mr-auto text-sm text-muted-foreground">{dirty} changed, not saved yet</span>
           <Button variant="outline" size="sm" onClick={() => setChanged({})}>
             Undo

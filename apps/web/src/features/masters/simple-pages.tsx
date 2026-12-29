@@ -4,6 +4,8 @@ import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   DEPARTMENTS,
+  GST_STATES,
+  PARTY_LABELS,
   SHIFTS,
   employeeSchema,
   machineSchema,
@@ -12,6 +14,7 @@ import {
   type Employee,
   type Machine,
   type Party,
+  type PartyKind,
   type Process,
 } from '@abvigor/shared';
 import type { Column } from '../../components/common/data-table';
@@ -67,6 +70,7 @@ function SimpleMaster<T extends Row>({
   search,
   register,
   filters = [],
+  hasStatus = true,
   pageActions,
   onRowClick,
 }: {
@@ -84,6 +88,8 @@ function SimpleMaster<T extends Row>({
   search: string;
   register: RegisterKey;
   filters?: ListFilter[];
+  /** Off for a list without the active/inactive choice. */
+  hasStatus?: boolean;
   pageActions?: ReactNode;
   onRowClick?: (row: T) => void;
 }) {
@@ -115,7 +121,7 @@ function SimpleMaster<T extends Row>({
         path={path}
         query={query}
         columns={[...columns, actions]}
-        filters={[ACTIVE_FILTER, ...filters]}
+        filters={hasStatus ? [ACTIVE_FILTER, ...filters] : filters}
         register={register}
         onRowClick={onRowClick}
         actions={
@@ -142,7 +148,7 @@ function SimpleMaster<T extends Row>({
         >
           {(form) => (
             <>
-              <FieldGrid form={form} fields={[...fields, ACTIVE_FIELD]} />
+              <FieldGrid form={form} fields={hasStatus ? [...fields, ACTIVE_FIELD] : fields} />
               {more ? (
                 <MoreDetails>
                   <FieldGrid form={form} fields={more} />
@@ -157,20 +163,145 @@ function SimpleMaster<T extends Row>({
 }
 
 const place = (p: Party) => [p.city, p.state].filter(Boolean).join(', ');
+/** A filter made of the cities or categories already in the list. */
+const choices = (known: Party[], key: 'city' | 'category', all: string): ListFilter => ({
+  name: key,
+  label: all,
+  options: [
+    { value: '', label: all },
+    // "Surat" and "surat" are one choice, as they are for the server.
+    ...plain(
+      [...new Map(known.flatMap((p) => (p[key] ? [[p[key].toLowerCase(), p[key]] as const] : []))).values()].sort(
+        (a, b) => a.localeCompare(b),
+      ),
+    ),
+  ],
+});
+
+const STATE_FIELD: FieldDef = {
+  name: 'state',
+  label: 'State',
+  type: 'select',
+  placeholder: 'Select state',
+  options: GST_STATES.map(([code, name]) => ({ value: name, label: `${code} · ${name}` })),
+  keepSaved: true,
+};
+
+/** The buyer and supplier form, the same in the Buyer master and behind "+ New" on other forms. */
+export const partyFields = (kind: Exclude<PartyKind, 'processor'>): FieldDef[] => [
+  { name: 'name', label: `${PARTY_LABELS[kind]} name`, required: true, wide: true },
+  { name: 'contactPerson', label: 'Contact person' },
+  { name: 'mobile', label: 'Mobile' },
+  { name: 'gst', label: 'GST number' },
+  { name: 'email', label: 'Email', type: 'email' },
+  { name: 'city', label: 'City' },
+  STATE_FIELD,
+  { name: 'address', label: 'Address', type: 'textarea' },
+];
+
+/** Buyers or suppliers: the same names the order, part and QC forms choose from, each linked to its own records. */
+function PartyMaster({
+  kind,
+  known,
+  register,
+  link,
+}: {
+  kind: Exclude<PartyKind, 'processor'>;
+  known: Party[];
+  register: RegisterKey;
+  link: { permission: string; header: string; text: string; to: string };
+}) {
+  const { can } = useAuth();
+  const label = PARTY_LABELS[kind];
+  return (
+    <SimpleMaster<Party>
+      title={`${label} master`}
+      what={label.toLowerCase()}
+      path="/masters/parties"
+      query={{ kind, includeInactive: 'true' }}
+      schema={partySchema}
+      search="Search name, GST, mobile or city"
+      register={register}
+      filters={[choices(known, 'city', 'All cities')]}
+      nameOf={(p) => p.name}
+      hasStatus={false}
+      fields={partyFields(kind)}
+      columns={[
+        {
+          key: 'name',
+          sort: true,
+          header: label,
+          cell: (p) => (
+            <Stacked
+              top={
+                <>
+                  {p.name}
+                  {inactiveBadge(p)}
+                </>
+              }
+              sub={p.code}
+            />
+          ),
+        },
+        {
+          key: 'contact',
+          sort: true,
+          header: 'Contact',
+          cell: (p) => <Stacked top={p.contactPerson ?? '—'} sub={p.mobile} />,
+        },
+        { key: 'email', sort: true, header: 'Email', cell: (p) => p.email ?? '—', hideBelow: 'lg' },
+        { key: 'gst', sort: true, header: 'GST', cell: (p) => p.gst ?? '—', hideBelow: 'md' },
+        { key: 'city', sort: true, header: 'Place', cell: (p) => place(p) || '—', hideBelow: 'lg' },
+        ...(can(link.permission)
+          ? [
+              {
+                key: 'records',
+                header: link.header,
+                cell: (p: Party) => (
+                  <Link
+                    className="font-medium text-primary hover:underline"
+                    aria-label={`${link.header} of ${p.name}`}
+                    to={`${link.to}?search=${encodeURIComponent(p.name)}`}
+                  >
+                    {link.text}
+                  </Link>
+                ),
+              },
+            ]
+          : []),
+      ]}
+    />
+  );
+}
+
+export const BuyersPage = () => (
+  <PartyMaster
+    kind="customer"
+    known={useLookups().data?.customers ?? []}
+    register="buyers"
+    link={{ permission: 'orders.view', header: 'Orders', text: 'View orders', to: '/orders' }}
+  />
+);
+
+export const SuppliersPage = () => (
+  <PartyMaster
+    kind="supplier"
+    known={useLookups().data?.suppliers ?? []}
+    register="suppliers"
+    link={{
+      permission: 'quality.view',
+      header: 'Receiving reports',
+      text: 'View reports',
+      to: '/quality/receiving',
+    }}
+  />
+);
 
 export function ProcessorsPage() {
   const { can } = useAuth();
   const known = useLookups().data?.processors ?? [];
   const [account, setAccount] = useState<AccountOf | null>(null);
   const seesJobwork = can('jobwork.view');
-  const choices = (key: 'city' | 'category', all: string): ListFilter => ({
-    name: key,
-    label: all,
-    options: [
-      { value: '', label: all },
-      ...plain([...new Set(known.flatMap((p) => p[key] ?? []))].sort((a, b) => a.localeCompare(b))),
-    ],
-  });
   return (
     <>
       <SimpleMaster<Party>
@@ -181,7 +312,7 @@ export function ProcessorsPage() {
         schema={partySchema}
         search="Search name, GST, mobile or city"
         register="processors"
-        filters={[choices('city', 'All cities'), choices('category', 'All work')]}
+        filters={[choices(known, 'city', 'All cities'), choices(known, 'category', 'All work')]}
         pageActions={
           seesJobwork ? (
             <Button variant="outline" size="sm" onClick={() => setAccount({ id: null, name: 'All processors' })}>
@@ -204,7 +335,7 @@ export function ProcessorsPage() {
           { name: 'altMobile', label: 'Alternate mobile' },
           { name: 'email', label: 'Email', type: 'email' },
           { name: 'pan', label: 'PAN' },
-          { name: 'state', label: 'State' },
+          STATE_FIELD,
           { name: 'pinCode', label: 'PIN code' },
           { name: 'address', label: 'Address', type: 'textarea' },
           { name: 'remarks', label: 'Remarks', type: 'textarea' },
@@ -212,6 +343,7 @@ export function ProcessorsPage() {
         columns={[
           {
             key: 'name',
+            sort: true,
             header: 'Name',
             cell: (p) => (
               <Stacked
@@ -225,17 +357,24 @@ export function ProcessorsPage() {
               />
             ),
           },
-          { key: 'contact', header: 'Contact', cell: (p) => <Stacked top={p.contactPerson ?? '—'} sub={p.mobile} /> },
-          { key: 'gst', header: 'GST', cell: (p) => p.gst ?? '—', hideBelow: 'md' },
-          { key: 'city', header: 'Place', cell: (p) => place(p) || '—', hideBelow: 'lg' },
+          {
+            key: 'contact',
+            sort: true,
+            header: 'Contact',
+            cell: (p) => <Stacked top={p.contactPerson ?? '—'} sub={p.mobile} />,
+          },
+          { key: 'gst', sort: true, header: 'GST', cell: (p) => p.gst ?? '—', hideBelow: 'md' },
+          { key: 'city', sort: true, header: 'Place', cell: (p) => place(p) || '—', hideBelow: 'lg' },
           {
             key: 'category',
+            sort: true,
             header: 'Work done',
             cell: (p) => p.category ?? '—',
             hideBelow: 'lg',
           },
           {
             key: 'balance',
+            sort: true,
             header: 'Material with them',
             cell: (p) =>
               p.pendingPcs ? (
@@ -276,6 +415,7 @@ export const MachinesPage = () => (
     columns={[
       {
         key: 'number',
+        sort: true,
         header: 'Machine',
         cell: (m) => (
           <Stacked
@@ -289,8 +429,8 @@ export const MachinesPage = () => (
           />
         ),
       },
-      { key: 'type', header: 'Type', cell: (m) => m.type ?? '—' },
-      { key: 'location', header: 'Location', cell: (m) => m.location ?? '—', hideBelow: 'md' },
+      { key: 'type', sort: true, header: 'Type', cell: (m) => m.type ?? '—' },
+      { key: 'location', sort: true, header: 'Location', cell: (m) => m.location ?? '—', hideBelow: 'md' },
     ]}
   />
 );
@@ -313,6 +453,7 @@ export const ProcessesPage = () => (
     columns={[
       {
         key: 'name',
+        sort: true,
         header: 'Process',
         cell: (p) => (
           <Stacked
@@ -326,8 +467,8 @@ export const ProcessesPage = () => (
           />
         ),
       },
-      { key: 'category', header: 'Category', cell: (p) => p.category ?? '—' },
-      { key: 'sequence', header: 'Order', cell: (p) => p.sequence, className: 'text-right tabular-nums' },
+      { key: 'category', sort: true, header: 'Category', cell: (p) => p.category ?? '—' },
+      { key: 'sequence', sort: true, header: 'Order', cell: (p) => p.sequence, className: 'text-right tabular-nums' },
     ]}
   />
 );
@@ -358,6 +499,7 @@ export const EmployeesPage = () => (
     columns={[
       {
         key: 'name',
+        sort: true,
         header: 'Employee',
         cell: (e) => (
           <Stacked
@@ -373,12 +515,13 @@ export const EmployeesPage = () => (
       },
       {
         key: 'department',
+        sort: true,
         header: 'Department',
         cell: (e) => <Stacked top={e.department ?? '—'} sub={e.designation} />,
       },
-      { key: 'mobile', header: 'Mobile', cell: (e) => e.mobile ?? '—', hideBelow: 'md' },
-      { key: 'shift', header: 'Shift', cell: (e) => e.shift ?? '—', hideBelow: 'md' },
-      { key: 'joined', header: 'Joined', cell: (e) => formatDay(e.joinDate), hideBelow: 'lg' },
+      { key: 'mobile', sort: true, header: 'Mobile', cell: (e) => e.mobile ?? '—', hideBelow: 'md' },
+      { key: 'shift', sort: true, header: 'Shift', cell: (e) => e.shift ?? '—', hideBelow: 'md' },
+      { key: 'joined', sort: true, header: 'Joined', cell: (e) => formatDay(e.joinDate), hideBelow: 'lg' },
     ]}
   />
 );

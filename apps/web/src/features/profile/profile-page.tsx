@@ -20,7 +20,7 @@ import { FormField } from '../../components/common/form-field';
 import { PasswordInput } from '../../components/common/password-input';
 import { PermissionGuard } from '../../components/common/permission-guard';
 import { Pagination } from '../../components/common/pagination';
-import { DataTable, type Column } from '../../components/common/data-table';
+import { DataTable, type Column, type Sort } from '../../components/common/data-table';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../../components/common/state-views';
 import { StatusBadge } from '../../components/common/status-badge';
 import { UserAvatar } from '../../components/common/user-avatar';
@@ -562,20 +562,24 @@ function ActivityCard({ profile }: { profile: AdminProfile }) {
 
 function LoginHistoryCard() {
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(5);
+  const [sort, setSort] = useState<Sort | null>(null);
   const history = useQuery({
-    queryKey: ['profile', 'login-history', page],
-    queryFn: () => profileService.loginHistory(page, 5),
+    queryKey: ['profile', 'login-history', page, pageSize, sort],
+    queryFn: () => profileService.loginHistory(page, pageSize, sort),
     placeholderData: keepPreviousData,
   });
   const columns: Column<LoginHistoryItem>[] = [
     {
       key: 'when',
+      sort: true,
       header: 'When',
       cell: (r) => formatRelative(r.createdAt),
       className: 'whitespace-nowrap text-muted-foreground',
     },
     {
       key: 'result',
+      sort: true,
       header: 'Result',
       cell: (r) =>
         r.success ? (
@@ -584,7 +588,14 @@ function LoginHistoryCard() {
           <Badge tone="danger">{labelFailure(r.failureReason)}</Badge>
         ),
     },
-    { key: 'ip', header: 'IP', hideBelow: 'lg', className: 'text-muted-foreground', cell: (r) => r.ipAddress ?? '—' },
+    {
+      key: 'ip',
+      sort: true,
+      header: 'IP',
+      hideBelow: 'lg',
+      className: 'text-muted-foreground',
+      cell: (r) => r.ipAddress ?? '—',
+    },
   ];
   return (
     <Card>
@@ -602,10 +613,25 @@ function LoginHistoryCard() {
             isLoading={history.isPending}
             rowKey={(r) => r.id}
             columns={columns}
+            sort={sort}
+            onSort={(s) => {
+              setSort(s);
+              setPage(1);
+            }}
             emptyState={<EmptyState title="No sign-ins recorded yet" />}
           />
         )}
-        {history.data?.meta ? <Pagination meta={history.data.meta} onPageChange={setPage} /> : null}
+        {history.data?.meta ? (
+          <Pagination
+            meta={history.data.meta}
+            onPageChange={setPage}
+            sizes={[5, 10, 20, 50]}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setPage(1);
+            }}
+          />
+        ) : null}
       </CardContent>
     </Card>
   );

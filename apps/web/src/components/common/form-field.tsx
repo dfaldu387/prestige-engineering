@@ -4,7 +4,7 @@ import { Label } from '../ui/label';
 interface FormFieldProps {
   label: string;
   error?: string;
-  hint?: string;
+  hint?: ReactNode;
   required?: boolean;
   children: ReactElement<{ id?: string; 'aria-invalid'?: boolean; 'aria-describedby'?: string }>;
   className?: string;
@@ -31,9 +31,9 @@ export function FormField({ label, error, hint, required, children, className, e
       </div>
       {cloneElement(children, { id, 'aria-invalid': error ? true : undefined, 'aria-describedby': describedBy })}
       {hint && !error ? (
-        <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+        <div id={`${id}-hint`} className="text-xs text-muted-foreground">
           {hint}
-        </p>
+        </div>
       ) : null}
       {error ? (
         <p id={`${id}-error`} className="text-xs font-medium text-destructive" role="alert">

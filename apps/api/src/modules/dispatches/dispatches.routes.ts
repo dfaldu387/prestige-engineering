@@ -7,11 +7,11 @@ import { requirePermission } from '../../middleware/authorize.js';
 import { parse } from '../../middleware/validate.js';
 import { asyncRoute } from '../../utils/async.js';
 import { errors } from '../../utils/errors.js';
-import { fieldError, matches, refuseFutureDate, rowsOf, uuidParam } from '../../utils/query.js';
+import { fieldError, matches, refuseFutureDate, rowsOf, uuidParam, sortOrder } from '../../utils/query.js';
 import { change } from '../../utils/record.js';
 import { paginationMeta, sendOk } from '../../utils/response.js';
 import { listJobs, lockJob } from '../jobs/jobs.service.js';
-import { dispatchList } from './dispatches.query.js';
+import { DISPATCH_SORT, NEWEST_DISPATCH, dispatchList } from './dispatches.query.js';
 
 export const dispatchesRouter = Router();
 dispatchesRouter.use(asyncRoute(authenticate));
@@ -49,6 +49,7 @@ dispatchesRouter.get(
         sql`d.vehicle_no`,
       ),
       sql`limit ${q.pageSize} offset ${(q.page - 1) * q.pageSize}`,
+      sortOrder(q, DISPATCH_SORT, NEWEST_DISPATCH),
     );
     const items = rows.map(({ total: _total, ...row }) => row);
     sendOk(res, items, 200, paginationMeta(q.page, q.pageSize, rows[0]?.total ?? 0));

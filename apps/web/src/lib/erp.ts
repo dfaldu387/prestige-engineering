@@ -16,6 +16,8 @@ export function useLookups() {
     queryKey: ['lookups'],
     queryFn: async () => (await api.get<Lookups>('/masters/lookups')).data,
     staleTime: 60_000,
+    // Records are often added in another tab while a form is open.
+    refetchOnWindowFocus: 'always',
   });
 }
 

@@ -3,6 +3,7 @@ import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 import { DEFAULT_ROUTE, jobSchema, type InspectionListItem, type Job, type Lookups, type Stage } from '@abvigor/shared';
 import { MoreDetails } from '../../components/common/more-details';
+import { FormLoadError } from '../../components/common/master-help';
 import { FieldGrid, RecordDialog } from '../../components/common/record-dialog';
 import { FormField } from '../../components/common/form-field';
 import { RouteField } from '../../components/common/route-field';
@@ -50,7 +51,15 @@ export function JobDialog({
     queryKey: ['inspections', 'lots'],
     queryFn: async () => (await api.get<InspectionListItem[]>('/inspections/lots')).data,
   });
-  if (!lookups.data || !lines.data || !lots.data) return null;
+  const failed = lookups.error ?? lines.error ?? lots.error;
+  if (!lookups.data || !lines.data || !lots.data)
+    return failed ? (
+      <FormLoadError
+        error={failed}
+        onRetry={() => void Promise.all([lookups.refetch(), lines.refetch(), lots.refetch()])}
+        onClose={onClose}
+      />
+    ) : null;
   const { parts } = lookups.data;
 
   const chooseLine = (form: UseFormReturn<FieldValues>, id: string) => {
@@ -123,6 +132,7 @@ export function JobDialog({
                   label: 'Part',
                   type: 'select',
                   placeholder: 'Select part',
+                  master: 'parts',
                   options: withSaved(partOptions(parts), job?.partId, job?.partNo),
                   required: true,
                   wide: true,

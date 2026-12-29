@@ -2,6 +2,7 @@ import type { Request } from 'express';
 import { eq, sql, type SQL } from 'drizzle-orm';
 import {
   STAGE_LABELS,
+  compareValues,
   type Dispatch,
   type InspectionKind,
   type InspectionStatus,
@@ -165,6 +166,16 @@ export async function requireOpenJob(jobId: string | null, partId: string, tx: T
   if (job.partId !== partId) throw fieldError('partId', `Job card ${job.jobNo} is for part ${job.partNo}`);
 }
 
+/** Job cards get their stage and status after the query, so they are sorted here. */
+const JOB_SORT: Record<string, (j: JobListItem) => string | number | null> = {
+  job: (j) => j.jobNo,
+  part: (j) => j.partNo,
+  buyer: (j) => j.customerName,
+  qty: (j) => j.qty,
+  now: (j) => j.current ?? j.status,
+  due: (j) => j.dueDate,
+};
+
 export const jobsService = {
   async list(q: JobQuery) {
     const all = await listJobs(
@@ -172,6 +183,8 @@ export const jobsService = {
           and ${matches(q.search, sql`j.job_no`, sql`p.part_no`, sql`p.name`, sql`o.po_no`, sql`c.name`, sql`pc.name`, sql`j.heat_no`)}`,
     );
     const items = all.filter((j) => (!q.status || j.status === q.status) && (!q.stage || j.current === q.stage));
+    const value = q.sortBy && Object.hasOwn(JOB_SORT, q.sortBy) ? JOB_SORT[q.sortBy] : undefined;
+    if (value) items.sort((a, b) => compareValues(value(a), value(b), q.sortDir));
     const from = (q.page - 1) * q.pageSize;
     return { items: items.slice(from, from + q.pageSize), meta: paginationMeta(q.page, q.pageSize, items.length) };
   },

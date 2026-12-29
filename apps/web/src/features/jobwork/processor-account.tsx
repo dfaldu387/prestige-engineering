@@ -15,11 +15,12 @@ type Day = JobworkSummary['days'][number];
 const amount = (key: string, header: string, value: (t: JobworkTotals) => number): Column<Day> => ({
   key,
   header,
+  sort: value,
   cell: (d) => (value(d) ? formatNumber(value(d)) : '—'),
   className: 'text-right tabular-nums',
 });
 const DAY_COLUMNS: Column<Day>[] = [
-  { key: 'date', header: 'Date', cell: (d) => formatDay(d.date) },
+  { key: 'date', sort: (d) => d.date, header: 'Date', cell: (d) => formatDay(d.date) },
   amount('challans', 'Challans out', (d) => d.challans),
   amount('outPcs', 'Out pcs', (d) => d.outPcs),
   amount('outKgs', 'Out kg', (d) => d.outKgs),

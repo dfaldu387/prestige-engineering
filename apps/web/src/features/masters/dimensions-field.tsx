@@ -11,6 +11,7 @@ import {
   type SpecRow,
 } from '@abvigor/shared';
 import { FieldInput, errorAt, formValues, type FieldDef } from '../../components/common/record-dialog';
+import { noneYet } from '../../components/common/master-help';
 import { Button } from '../../components/ui/button';
 import { Select } from '../../components/ui/input';
 import { API_BASE } from '../../lib/api';
@@ -232,7 +233,10 @@ export function DimensionsField({
                           form.setValue(at('instrument'), next ? `${next.code} ${next.name}` : '');
                         }}
                       >
-                        <option value="">Not set</option>
+                        <option value="">{instruments.length ? 'Not set' : noneYet('instruments')}</option>
+                        {row?.instrumentId && !instruments.some((x) => x.id === row?.instrumentId) ? (
+                          <option value={row?.instrumentId}>{row.instrument || 'Saved instrument'}</option>
+                        ) : null}
                         {instruments.map((x) => (
                           <option key={x.id} value={x.id}>
                             {x.code} · {x.name}

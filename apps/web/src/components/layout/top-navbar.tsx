@@ -73,7 +73,7 @@ export function TopNavbar() {
   const { setMobileOpen } = useSidebar();
   const { can } = useAuth();
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-card px-4 lg:px-5">
+    <header className="sticky top-[var(--bar)] z-30 flex h-14 items-center gap-3 border-b border-border bg-card px-4 lg:px-5">
       <Button
         variant="ghost"
         size="icon"

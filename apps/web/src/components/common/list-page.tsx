@@ -5,13 +5,14 @@ import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import { FileSpreadsheet } from 'lucide-react';
 import { toast } from 'sonner';
 import type { PaginationMeta } from '@abvigor/shared';
+import { usePageSize } from '../../hooks/use-page-size';
 import { useDebouncedValue } from '../../hooks/use-debounced-value';
 import { api } from '../../lib/api';
 import type { RegisterKey } from '../../lib/excel/registers';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
-import { DataTable, type Column } from './data-table';
+import { DataTable, type Column, type Sort } from './data-table';
 import { FilterDropdown, type FilterOption } from './filter-dropdown';
 import { PageHeader } from './page-header';
 import { Pagination } from './pagination';
@@ -47,7 +48,7 @@ export function Stacked({ top, sub }: { top: ReactNode; sub?: ReactNode }) {
   );
 }
 
-/** Register page: title, search, filters, table and pages. Search and filters live in the address, so links can set them. */
+/** Register page: title, search, filters, table and pages. Search, filters and sorting live in the address, so links can set them. */
 export function ListPage<T extends { id: string }>({
   title,
   description,
@@ -81,13 +82,19 @@ export function ListPage<T extends { id: string }>({
   const [term, setTerm] = useState(urlSearch);
   const search = useDebouncedValue(term.trim());
   const page = Number(params.get('page') ?? 1) || 1;
-  const set = (name: string, value: string) =>
+  const [pageSize, setPageSize] = usePageSize();
+  const sortBy = params.get('sort') ?? '';
+  const sort: Sort | null = sortBy ? { by: sortBy, dir: params.get('dir') === 'desc' ? 'desc' : 'asc' } : null;
+  const set = (name: string, value: string) => change({ [name]: value });
+  const change = (values: Record<string, string>) =>
     setParams(
       (old) => {
         const next = new URLSearchParams(old);
-        if (value) next.set(name, value);
-        else next.delete(name);
-        if (name !== 'page') next.delete('page');
+        for (const [name, value] of Object.entries(values)) {
+          if (value) next.set(name, value);
+          else next.delete(name);
+        }
+        if (!('page' in values)) next.delete('page');
         return next;
       },
       { replace: true },
@@ -104,8 +111,9 @@ export function ListPage<T extends { id: string }>({
     ...query,
     ...Object.fromEntries(filters.map((f) => [f.name, params.get(f.name) ?? ''])),
     search: urlSearch,
+    ...(sort ? { sortBy: sort.by, sortDir: sort.dir } : {}),
   };
-  const request = { ...shown, page, pageSize: 20 };
+  const request = { ...shown, page, pageSize };
   const list = useQuery({
     queryKey: ['list', path, request],
     queryFn: () => api.get<T[]>(path, request),
@@ -122,7 +130,7 @@ export function ListPage<T extends { id: string }>({
       <PageHeader title={title} description={description} actions={actions} />
       {children}
       <Card className="overflow-hidden">
-        <div className="flex flex-wrap items-center gap-2 border-b border-border p-2.5">
+        <div className="flex flex-wrap items-center gap-2 border-b border-border p-2.5 print:hidden">
           <SearchInput value={term} onChange={setTerm} placeholder={searchPlaceholder} label={searchPlaceholder} />
           {filters.map((f) => (
             <FilterDropdown
@@ -155,6 +163,8 @@ export function ListPage<T extends { id: string }>({
             rowKey={(r) => r.id}
             isLoading={list.isPending}
             onRowClick={onRowClick}
+            sort={sort}
+            onSort={(s) => change({ sort: s?.by ?? '', dir: s?.dir === 'desc' ? 'desc' : '' })}
             emptyState={
               filtered ? (
                 <EmptyState title="Nothing matches" description="Try another search or clear the filters." />
@@ -164,7 +174,14 @@ export function ListPage<T extends { id: string }>({
             }
           />
         )}
-        <Pagination meta={list.data?.meta as PaginationMeta | undefined} onPageChange={(p) => set('page', String(p))} />
+        <Pagination
+          meta={list.data?.meta as PaginationMeta | undefined}
+          onPageChange={(p) => set('page', String(p))}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            set('page', '');
+          }}
+        />
       </Card>
     </div>
   );

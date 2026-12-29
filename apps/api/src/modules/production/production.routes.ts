@@ -16,7 +16,15 @@ import { requirePermission } from '../../middleware/authorize.js';
 import { parse } from '../../middleware/validate.js';
 import { asyncRoute } from '../../utils/async.js';
 import { errors } from '../../utils/errors.js';
-import { matches, refuseFutureDate, rowsOf, uuidParam, type Executor } from '../../utils/query.js';
+import {
+  matches,
+  refuseFutureDate,
+  rowsOf,
+  sortOrder,
+  uuidParam,
+  type Executor,
+  type SortColumns,
+} from '../../utils/query.js';
 import { change } from '../../utils/record.js';
 import { paginationMeta, sendOk } from '../../utils/response.js';
 
@@ -24,6 +32,17 @@ export const productionRouter = Router();
 productionRouter.use(asyncRoute(authenticate));
 
 const TARGET = sql`(3600 / (r.cycle_time + coalesce(r.loading_time, 0)) * r.hours)`;
+
+const REPORT_SORT: SortColumns = {
+  date: sql`p.date`,
+  runs: sql`count(*)`,
+  hours: sql`sum(r.hours)`,
+  ot: sql`coalesce(sum(r.ot_hours), 0)`,
+  actual: sql`sum(r.actual)`,
+  target: sql`sum(${TARGET})`,
+  rate: sql`sum(r.actual) / sum(${TARGET})`,
+  low: sql`count(*) filter (where r.actual < 0.9 * ${TARGET})`,
+};
 
 async function getReport(id: string, executor?: Executor): Promise<ProductionReport> {
   const [report] = await rowsOf<Omit<ProductionReport, 'runs'>>(
@@ -83,7 +102,8 @@ productionRouter.get(
   '/',
   requirePermission('production.view'),
   asyncRoute(async (req, res) => {
-    const { page, pageSize, search } = parse(erpListSchema, req.query);
+    const q = parse(erpListSchema, req.query);
+    const { page, pageSize, search } = q;
     const rows = await rowsOf<ProductionListItem & { total: number }>(sql`
       select p.id, p.date::text as date, count(*)::int as runs, sum(r.hours)::float8 as hours,
         coalesce(sum(r.ot_hours), 0)::float8 as "otHours", sum(r.actual)::int as actual,
@@ -92,7 +112,7 @@ productionRouter.get(
       from production_reports p join production_runs r on r.report_id = p.id
       where exists (select 1 from production_runs x where x.report_id = p.id
         and ${matches(search, sql`x.operator`, sql`x.machine`, sql`x.item`, sql`to_char(p.date, 'DD-MM-YYYY')`)})
-      group by p.id order by p.date desc limit ${pageSize} offset ${(page - 1) * pageSize}`);
+      group by p.id order by ${sortOrder(q, REPORT_SORT, sql`p.date desc`)} limit ${pageSize} offset ${(page - 1) * pageSize}`);
     const total = rows[0]?.total ?? 0;
     sendOk(
       res,

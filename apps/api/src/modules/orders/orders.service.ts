@@ -12,7 +12,17 @@ import {
 import type { Tx } from '../../database/db.js';
 import { buyerOrderLines, buyerOrders, parties, parts } from '../../database/schema.js';
 import { errors } from '../../utils/errors.js';
-import { fieldError, matches, nextNumber, refuseFutureDate, rowsOf, type Executor } from '../../utils/query.js';
+import {
+  fieldError,
+  matches,
+  natural,
+  nextNumber,
+  refuseFutureDate,
+  rowsOf,
+  sortOrder,
+  type Executor,
+  type SortColumns,
+} from '../../utils/query.js';
 import { change } from '../../utils/record.js';
 import { paginationMeta } from '../../utils/response.js';
 import { listJobs } from '../jobs/jobs.service.js';
@@ -38,7 +48,19 @@ const STATE = sql`case when bool_or(o.cancelled_at is not null) then 'cancelled'
   when bool_and(l.invoiced_qty >= l.qty or g.sent >= l.pcs) then 'completed'
   when sum(g.sent) > 0 or sum(l.invoiced_qty) > 0 then 'partial' else 'open' end`;
 
-const orderRows = (where: SQL, having: SQL, limit: SQL) =>
+const NEWEST = sql`o.po_date desc, o.created_at desc`;
+const ORDER_SORT: SortColumns = {
+  po: natural(sql`o.po_no`),
+  buyer: natural(sql`c.name`),
+  delivery: sql`o.delivery_date`,
+  items: sql`count(*)`,
+  qty: sql`sum(l.pcs)`,
+  invoice: natural(sql`o.sales_invoice_no`),
+  sent: sql`sum(g.dispatched)`,
+  state: STATE,
+};
+
+const orderRows = (where: SQL, having: SQL, limit: SQL, order: SQL = NEWEST) =>
   rowsOf<BuyerOrderListItem & { total: number }>(sql`
     select o.id, o.po_no as "poNo", o.po_date::text as "poDate", o.delivery_date::text as "deliveryDate",
       c.name as "customerName", o.sales_invoice_no as "salesInvoiceNo", count(*)::int as items, sum(l.pcs)::int as qty, sum(g.planned)::int as planned,
@@ -50,7 +72,7 @@ const orderRows = (where: SQL, having: SQL, limit: SQL) =>
     where ${where}
     group by o.id, c.name
     having ${having}
-    order by o.po_date desc, o.created_at desc ${limit}`);
+    order by ${order} ${limit}`);
 
 const LINE = sql`l.id, l.type, l.part_id as "partId", p.part_no as "partNo", p.name as "partName",
           l.buyer_part_no as "buyerPartNo", l.description, l.qty::float8 as qty, l.unit, l.pcs, g.planned, g.accepted, g.sent, g.dispatched,
@@ -82,6 +104,7 @@ export const ordersService = {
       ),
       q.state ? sql`${STATE} = ${q.state}` : sql`true`,
       sql`limit ${q.pageSize} offset ${(q.page - 1) * q.pageSize}`,
+      sortOrder(q, ORDER_SORT, NEWEST),
     );
     const items = rows.map(({ total: _total, ...row }) => row);
     return { items, meta: paginationMeta(q.page, q.pageSize, rows[0]?.total ?? 0) };

@@ -82,3 +82,13 @@ export function dimensionLimits(d: Dimension): { min: number; max: number } | nu
 export function expectedKg(pcs: number | null, gramsPerPiece: number | null): number | null {
   return pcs && gramsPerPiece ? Number(((pcs * gramsPerPiece) / 1000).toFixed(3)) : null;
 }
+
+/** Orders two cells of a table: numbers by value, also inside text, blanks last in either direction. */
+export function compareValues(a: string | number | null, b: string | number | null, dir: 'asc' | 'desc'): number {
+  if (a === null || b === null) return a === b ? 0 : a === null ? 1 : -1;
+  const order =
+    typeof a === 'number' && typeof b === 'number'
+      ? a - b
+      : String(a).localeCompare(String(b), 'en', { numeric: true, sensitivity: 'base' });
+  return dir === 'asc' ? order : -order;
+}

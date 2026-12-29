@@ -6,12 +6,17 @@ import { ApiError, applyFieldIssues } from '../../lib/api';
 import { Input, Select, Textarea } from '../ui/input';
 import { FormDialog } from './form-dialog';
 import { FormField } from './form-field';
+import { MasterHelp, noneYet, type MasterKey } from './master-help';
 
 export interface FieldDef {
   name: string;
   label: string;
   type?: 'text' | 'number' | 'date' | 'time' | 'datetime-local' | 'email' | 'select' | 'textarea';
   options?: Array<{ value: string; label: string }>;
+  /** Select only: also offers a saved value that is not among the options, such as one typed in earlier. */
+  keepSaved?: boolean;
+  /** Select only: the master its options come from, named while that is still empty. */
+  master?: MasterKey;
   /** Free text with these offered as suggestions. */
   suggestions?: Array<{ value: string; label?: string }>;
   placeholder?: string;
@@ -40,14 +45,17 @@ export function FieldInput({
   const listId = useId();
   const props = { ...aria, ...form.register(name) };
   if (def.type === 'select') {
+    const saved = String((def.keepSaved && form.formState.defaultValues?.[name]) || '');
+    const value = String(form.watch(name) ?? '');
+    const none = def.master && !def.options?.length ? noneYet(def.master) : undefined;
+    const offered = (value && value === saved) || def.options?.some((o) => o.value === value);
     // Controlled, because the options may arrive after the value has been set.
     return (
-      <Select
-        {...props}
-        value={String(form.watch(name) ?? '')}
-        onChange={def.onChange ? (e) => def.onChange!(e.target.value) : props.onChange}
-      >
-        {def.placeholder ? <option value="">{def.placeholder}</option> : null}
+      <Select {...props} value={value} onChange={def.onChange ? (e) => def.onChange!(e.target.value) : props.onChange}>
+        {def.placeholder ? <option value="">{none ?? def.placeholder}</option> : null}
+        {/* Without this the browser would show the first option although something else, or nothing, is stored. */}
+        {offered || (!value && def.placeholder) ? null : <option value={value}>{value || 'Select'}</option>}
+        {saved && !def.options?.some((o) => o.value === saved) ? <option value={saved}>{saved}</option> : null}
         {def.options?.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
@@ -65,6 +73,7 @@ export function FieldInput({
         min={def.type === 'number' ? 0 : undefined}
         placeholder={def.placeholder}
         autoComplete="off"
+        required={def.required}
         list={def.suggestions ? listId : undefined}
         {...props}
       />
@@ -96,7 +105,7 @@ export function FieldGrid({ fields, form }: { fields: FieldDef[]; form: UseFormR
           key={f.name}
           label={f.label}
           required={f.required}
-          hint={f.hint}
+          hint={f.master && !f.options?.length ? <MasterHelp master={f.master} /> : f.hint}
           extra={f.extra}
           error={errorAt(form.formState.errors, f.name)}
           className={f.type === 'textarea' ? 'col-span-full' : f.wide ? 'col-span-2' : undefined}

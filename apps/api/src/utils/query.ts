@@ -37,6 +37,21 @@ export function matches(search: string, ...columns: SQL[]): SQL {
   )})`;
 }
 
+/** Text in the order people expect: case ignored, and numbers inside it by value, so JC-9 comes before JC-10. */
+export const natural = (text: SQL) =>
+  sql`regexp_replace(regexp_replace(lower(${text}), '([0-9]+)', '000000000000000\\1', 'g'), '[0-9]*([0-9]{15})', '\\1', 'g')`;
+
+export type SortColumns = Record<string, SQL>;
+
+/**
+ * What to put after "order by": the asked column if the list has it, blanks last, then the list's usual order
+ * so that rows which are equal keep their places from page to page.
+ */
+export function sortOrder(q: { sortBy?: string; sortDir: 'asc' | 'desc' }, columns: SortColumns, usual: SQL): SQL {
+  const column = q.sortBy && Object.hasOwn(columns, q.sortBy) ? columns[q.sortBy] : undefined;
+  return column ? sql`${column} ${sql.raw(q.sortDir)} nulls last, ${usual}` : usual;
+}
+
 const NUMBER_COLUMNS = {
   jobs: 'job_no',
   inspections: 'report_no',

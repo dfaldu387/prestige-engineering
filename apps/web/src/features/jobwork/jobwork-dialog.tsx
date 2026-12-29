@@ -11,6 +11,7 @@ import {
   type Jobwork,
 } from '@abvigor/shared';
 import { AttachmentsField } from '../../components/common/attachments';
+import { FormLoadError } from '../../components/common/master-help';
 import { FieldGrid, RecordDialog } from '../../components/common/record-dialog';
 import { useAuth } from '../../hooks/use-auth';
 import { api } from '../../lib/api';
@@ -40,7 +41,15 @@ export function JobworkDialog({
   const { can, admin } = useAuth();
   const lookups = useLookups();
   const jobs = useOpenJobs(can('jobs.view'));
-  if (!lookups.data || jobs.isLoading) return null;
+  const failed = lookups.error ?? jobs.error;
+  if (failed || !lookups.data || jobs.isLoading)
+    return failed ? (
+      <FormLoadError
+        error={failed}
+        onRetry={() => void Promise.all([lookups.refetch(), jobs.refetch()])}
+        onClose={onClose}
+      />
+    ) : null;
   const { parts, processors, processes } = lookups.data;
   // One inward entry is corrected here; with several, the fields add the next one.
   const receipts = record?.receipts ?? [];
@@ -109,6 +118,7 @@ export function JobworkDialog({
                   label: 'Processor name',
                   type: 'select',
                   placeholder: 'Select active processor',
+                  master: 'processors',
                   options: withSaved(byName(processors), record?.processorId, record?.processorName),
                   required: true,
                   wide: true,
@@ -145,6 +155,7 @@ export function JobworkDialog({
                     label: 'Part no. and name',
                     type: 'select',
                     placeholder: 'Select part',
+                    master: 'parts',
                     options: withSaved(
                       partOptions(parts),
                       record?.partId ?? job?.partId,
@@ -158,6 +169,7 @@ export function JobworkDialog({
                     label: 'Process',
                     type: 'select',
                     placeholder: 'Select process',
+                    master: 'processes',
                     options: withSaved(plain(names), record?.process, record?.process),
                     required: true,
                   },

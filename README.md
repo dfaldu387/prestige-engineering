@@ -33,7 +33,7 @@ Buyer purchase order → Receiving QC → Cutting / Setup / Pipe QC → Jobwork 
 
 - The **part** holds its processes and specifications. Reports are filled from it.
 - The sales invoice number, date and quantities are entered on the buyer order, which works out its balance and status.
-- Buyers and suppliers are added with **+ New** beside the field that asks for them.
+- Buyers and suppliers have their own masters, and can also be added with **+ New** beside the field that asks for them.
 - Job cards and dispatch are built but switched off. Empty `HIDDEN_MODULES` in `packages/shared/src/constants/workflow.ts` to bring them back.
 - A report with a reading out of limits cannot be saved as accepted.
 - The daily CNC production report: typed in or imported from the shop's Excel sheet, with 100 % production and the

@@ -40,10 +40,11 @@ export function OrdersPage() {
         empty={{ title: 'No buyer orders yet', description: 'Type one in, or scan the buyer’s PO.', action: add }}
         onRowClick={(o) => navigate(`/orders/${o.id}`)}
         columns={[
-          { key: 'po', header: 'PO', cell: (o) => <Stacked top={o.poNo} sub={formatDay(o.poDate)} /> },
-          { key: 'buyer', header: 'Buyer', cell: (o) => o.customerName },
+          { key: 'po', sort: true, header: 'PO', cell: (o) => <Stacked top={o.poNo} sub={formatDay(o.poDate)} /> },
+          { key: 'buyer', sort: true, header: 'Buyer', cell: (o) => o.customerName },
           {
             key: 'delivery',
+            sort: true,
             header: 'Delivery',
             cell: (o) => {
               const late = o.deliveryDate && o.deliveryDate < today && ['open', 'partial'].includes(o.state);
@@ -55,21 +56,29 @@ export function OrdersPage() {
               );
             },
           },
-          { key: 'items', header: 'Items', cell: (o) => o.items, className: 'text-right', hideBelow: 'md' },
-          { key: 'qty', header: 'Ordered pcs', cell: (o) => formatNumber(o.qty), className: 'text-right tabular-nums' },
+          { key: 'items', sort: true, header: 'Items', cell: (o) => o.items, className: 'text-right', hideBelow: 'md' },
+          {
+            key: 'qty',
+            sort: true,
+            header: 'Ordered pcs',
+            cell: (o) => formatNumber(o.qty),
+            className: 'text-right tabular-nums',
+          },
           {
             key: 'invoice',
+            sort: true,
             header: 'Sales invoice',
             cell: (o) => o.salesInvoiceNo ?? '—',
             hideBelow: 'md',
           },
           {
             key: 'sent',
+            sort: true,
             header: 'Invoiced pcs',
             cell: (o) => formatNumber(o.dispatched),
             className: 'text-right tabular-nums',
           },
-          { key: 'state', header: 'Status', cell: (o) => <StatePill badge={ORDER_BADGE[o.state]} /> },
+          { key: 'state', sort: true, header: 'Status', cell: (o) => <StatePill badge={ORDER_BADGE[o.state]} /> },
         ]}
       />
       {adding ? (

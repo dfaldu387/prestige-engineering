@@ -98,6 +98,16 @@ const MODULE_PAGES: Array<[path: string, permission: string, page: ComponentType
     lazy(() => import('../features/masters/parts-page').then((m) => ({ default: m.PartsPage }))),
   ],
   [
+    '/masters/buyers',
+    'masters.view',
+    lazy(() => import('../features/masters/simple-pages').then((m) => ({ default: m.BuyersPage }))),
+  ],
+  [
+    '/masters/suppliers',
+    'masters.view',
+    lazy(() => import('../features/masters/simple-pages').then((m) => ({ default: m.SuppliersPage }))),
+  ],
+  [
     '/masters/processors',
     'masters.view',
     lazy(() => import('../features/masters/simple-pages').then((m) => ({ default: m.ProcessorsPage }))),

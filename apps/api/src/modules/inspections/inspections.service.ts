@@ -22,15 +22,28 @@ import {
   fieldError,
   financialYear,
   matches,
+  natural,
   nextNumber,
   refuseFutureDate,
   rowsOf,
   shopToday,
+  sortOrder,
+  type SortColumns,
 } from '../../utils/query.js';
 import { change } from '../../utils/record.js';
 import { paginationMeta } from '../../utils/response.js';
 import { lockJob } from '../jobs/jobs.service.js';
 import { INSPECTION_COLUMNS, INSPECTION_FROM } from './inspections.query.js';
+
+const INSPECTION_SORT: SortColumns = {
+  report: natural(sql`i.report_no`),
+  date: sql`i.date`,
+  part: natural(sql`p.part_no`),
+  source: natural(sql`coalesce(m.number || ' · ' || m.name, s.name)`),
+  heat: natural(sql`i.heat_no`),
+  qty: sql`i.lot_qty`,
+  status: sql`i.status`,
+};
 
 export const inspectionsService = {
   async list(q: InspectionQuery) {
@@ -38,7 +51,7 @@ export const inspectionsService = {
       sql`select ${INSPECTION_COLUMNS}, (count(*) over ())::int as total ${INSPECTION_FROM}
           where ${q.kind ? sql`i.kind = ${q.kind}` : sql`true`} and ${q.status ? sql`i.status = ${q.status}` : sql`true`}
             and ${matches(q.search, sql`i.report_no`, sql`j.job_no`, sql`p.part_no`, sql`p.name`, sql`i.heat_no`, sql`s.name`, sql`e.name`)}
-          order by i.date desc, i.created_at desc limit ${q.pageSize} offset ${(q.page - 1) * q.pageSize}`,
+          order by ${sortOrder(q, INSPECTION_SORT, sql`i.date desc, i.created_at desc`)} limit ${q.pageSize} offset ${(q.page - 1) * q.pageSize}`,
     );
     const items = rows.map(({ total: _total, ...row }) => row);
     return { items, meta: paginationMeta(q.page, q.pageSize, rows[0]?.total ?? 0) };

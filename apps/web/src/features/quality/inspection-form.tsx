@@ -22,6 +22,7 @@ import {
   type SpecRow,
 } from '@abvigor/shared';
 import { MoreDetails } from '../../components/common/more-details';
+import { noneYet } from '../../components/common/master-help';
 import { FieldGrid, errorAt, formValues, type FieldDef } from '../../components/common/record-dialog';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
@@ -270,7 +271,7 @@ export function InspectionForm({
         </Card>
       </fieldset>
       {readOnly ? null : (
-        <div className="sticky bottom-0 mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-border bg-background py-3">
+        <div className="sticky bottom-0 mt-3 flex print:hidden flex-wrap items-center justify-end gap-2 border-t border-border bg-background py-3">
           {formError ? (
             <p role="alert" className="mr-auto text-sm font-medium text-destructive">
               {formError}
@@ -325,6 +326,7 @@ function headFields({
     label: 'Part',
     type: 'select',
     placeholder: 'Select part',
+    master: 'parts',
     options: withSaved(partOptions(lookups.parts), report?.partId, report?.partNo),
     onChange: onPart,
     required: true,
@@ -338,6 +340,7 @@ function headFields({
     label: 'Machine',
     type: 'select',
     placeholder: 'Select machine',
+    master: 'machines',
     options: withSaved(machineOptions(lookups.machines), report?.machineId, report?.machine),
     required: true,
   };
@@ -346,6 +349,7 @@ function headFields({
     label: 'Operator',
     type: 'select',
     placeholder: 'Select operator',
+    master: 'employees',
     options: withSaved(byName(lookups.employees), report?.employeeId, report?.operator),
     required: true,
   };
@@ -543,7 +547,10 @@ function Readings({
                         form.setValue(at('gauge'), null);
                       }}
                     >
-                      <option value="">{(!row.instrumentId && row.instrument) || 'Not set'}</option>
+                      <option value="">
+                        {(!row.instrumentId && row.instrument) ||
+                          (lookups.instruments.length ? 'Not set' : noneYet('instruments'))}
+                      </option>
                       {row.instrumentId && !lookups.instruments.some((x) => x.id === row.instrumentId) ? (
                         <option value={row.instrumentId}>{row.instrument}</option>
                       ) : null}
@@ -554,7 +561,11 @@ function Readings({
                           disabled={x.id !== row.instrumentId && !instrumentUsable(x, today)}
                         >
                           {x.code} · {x.name}
-                          {instrumentUsable(x, today) ? '' : ' (calibration expired)'}
+                          {instrumentUsable(x, today)
+                            ? ''
+                            : x.nextDue
+                              ? ' (calibration expired)'
+                              : ' (not calibrated yet)'}
                         </option>
                       ))}
                     </select>

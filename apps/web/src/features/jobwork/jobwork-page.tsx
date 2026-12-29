@@ -222,7 +222,8 @@ function ExportMonth({ processorId }: { processorId: string }) {
       <Input
         type="month"
         aria-label="Month to export"
-        className="w-36"
+        className="w-44"
+        required
         value={month}
         onChange={(e) => setMonth(e.target.value)}
       />

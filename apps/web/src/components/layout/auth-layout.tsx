@@ -46,7 +46,7 @@ export function AuthLayout({
   children: ReactNode;
 }) {
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    <div className="flex min-h-[calc(100vh-var(--bar))] flex-col bg-background">
       <div className="flex flex-1 flex-col lg:flex-row">
         <aside className="hidden flex-col justify-center bg-[#262626] p-12 text-white lg:flex lg:w-1/2 xl:p-16">
           <div className="max-w-md">

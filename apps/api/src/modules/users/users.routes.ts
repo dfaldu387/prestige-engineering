@@ -20,7 +20,7 @@ usersRouter.use(asyncRoute(authenticate));
  *       - { name: search, in: query, schema: { type: string } }
  *       - { name: status, in: query, schema: { type: string, enum: [active, inactive] } }
  *       - { name: roleId, in: query, schema: { type: string, format: uuid } }
- *       - { name: sortBy, in: query, schema: { type: string, enum: [fullName, email, createdAt, lastLoginAt, status] } }
+ *       - { name: sortBy, in: query, schema: { type: string, enum: [fullName, email, createdAt, lastLoginAt, status, roles] } }
  *       - { name: sortDir, in: query, schema: { type: string, enum: [asc, desc] } }
  *       - { name: page, in: query, schema: { type: integer, default: 1 } }
  *       - { name: pageSize, in: query, schema: { type: integer, default: 10, maximum: 100 } }

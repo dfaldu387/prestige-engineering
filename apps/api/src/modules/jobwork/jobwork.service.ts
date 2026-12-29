@@ -12,11 +12,11 @@ import type {
 import type { Tx } from '../../database/db.js';
 import { jobwork, jobworkReceipts, parties, parts } from '../../database/schema.js';
 import { errors } from '../../utils/errors.js';
-import { fieldError, matches, nextNumber, refuseFutureDate, rowsOf } from '../../utils/query.js';
+import { fieldError, matches, nextNumber, refuseFutureDate, rowsOf, sortOrder } from '../../utils/query.js';
 import { change } from '../../utils/record.js';
 import { paginationMeta } from '../../utils/response.js';
 import { lockJob, requireOpenJob } from '../jobs/jobs.service.js';
-import { jobworkList } from './jobwork.query.js';
+import { JOBWORK_SORT, NEWEST_CHALLAN, jobworkList } from './jobwork.query.js';
 
 async function lock(id: string, tx: Tx) {
   const [row] = await tx.select().from(jobwork).where(eq(jobwork.id, id)).for('update');
@@ -42,6 +42,7 @@ export const jobworkService = {
           and ${q.month ? sql`to_char(w.out_date, 'YYYY-MM') = ${q.month}` : sql`true`}
           and ${matches(q.search, sql`w.challan_no`, sql`v.name`, sql`p.part_no`, sql`p.name`, sql`w.process`, sql`j.job_no`, sql`w.invoice_no`)}`,
       sql`limit ${q.pageSize} offset ${(q.page - 1) * q.pageSize}`,
+      sortOrder(q, JOBWORK_SORT, NEWEST_CHALLAN),
     );
     const items = rows.map(({ total: _total, ...row }): Jobwork => row);
     return { items, meta: paginationMeta(q.page, q.pageSize, rows[0]?.total ?? 0) };

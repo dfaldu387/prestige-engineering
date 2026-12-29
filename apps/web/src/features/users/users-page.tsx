@@ -7,7 +7,7 @@ import type { AdminListItem } from '@abvigor/shared';
 import { PageHeader } from '../../components/common/page-header';
 import { SearchInput } from '../../components/common/search-input';
 import { FilterDropdown } from '../../components/common/filter-dropdown';
-import { DataTable, type Column } from '../../components/common/data-table';
+import { DataTable, type Column, type Sort } from '../../components/common/data-table';
 import { Pagination } from '../../components/common/pagination';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../../components/common/state-views';
 import { PermissionGuard } from '../../components/common/permission-guard';
@@ -19,13 +19,12 @@ import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import { useAuth } from '../../hooks/use-auth';
 import { useDebouncedValue } from '../../hooks/use-debounced-value';
+import { usePageSize } from '../../hooks/use-page-size';
 import { ApiError } from '../../lib/api';
 import { formatDate, formatRelative } from '../../lib/format';
 import { rolesService, type RoleListItem } from '../../services/roles.service';
 import { USERS_QUERY_KEY, usersService, type UserListParams } from '../../services/users.service';
 import { UserFormDialog } from './user-form-dialog';
-
-const PAGE_SIZE = 10;
 
 export function UsersPage() {
   const { admin, can } = useAuth();
@@ -50,7 +49,9 @@ export function UsersPage() {
     }
   }, [params, setParams, can]);
 
-  useEffect(() => setPage(1), [debouncedSearch, status, roleId]);
+  const [pageSize, setPageSize] = usePageSize();
+  const [sort, setSort] = useState<Sort | null>(null);
+  useEffect(() => setPage(1), [debouncedSearch, status, roleId, pageSize, sort]);
 
   const roleOptions = useQuery({
     queryKey: ['roles', 'filter-options'],
@@ -59,12 +60,12 @@ export function UsersPage() {
 
   const listParams: UserListParams = {
     page,
-    pageSize: PAGE_SIZE,
+    pageSize,
     search: debouncedSearch,
     status,
     roleId,
-    sortBy: 'createdAt',
-    sortDir: 'desc',
+    sortBy: sort?.by ?? 'createdAt',
+    sortDir: sort?.dir ?? 'desc',
   };
   const users = useQuery({
     queryKey: [...USERS_QUERY_KEY, listParams],
@@ -151,7 +152,8 @@ export function UsersPage() {
 
   const columns: Column<AdminListItem>[] = [
     {
-      key: 'user',
+      key: 'fullName',
+      sort: true,
       header: 'Admin',
       cell: (u) => (
         <div className="flex min-w-0 items-center gap-3">
@@ -170,6 +172,7 @@ export function UsersPage() {
     },
     {
       key: 'roles',
+      sort: true,
       header: 'Roles',
       hideBelow: 'md',
       cell: (u) =>
@@ -185,16 +188,18 @@ export function UsersPage() {
           <span className="text-muted-foreground">No roles</span>
         ),
     },
-    { key: 'status', header: 'Status', cell: (u) => <StatusBadge status={u.status} /> },
+    { key: 'status', sort: true, header: 'Status', cell: (u) => <StatusBadge status={u.status} /> },
     {
-      key: 'last',
+      key: 'lastLoginAt',
+      sort: true,
       header: 'Last login',
       hideBelow: 'lg',
       className: 'whitespace-nowrap text-muted-foreground',
       cell: (u) => formatRelative(u.lastLoginAt),
     },
     {
-      key: 'created',
+      key: 'createdAt',
+      sort: true,
       header: 'Created',
       hideBelow: 'lg',
       className: 'whitespace-nowrap text-muted-foreground',
@@ -266,6 +271,8 @@ export function UsersPage() {
                 isLoading={users.isPending}
                 rowKey={(u) => u.id}
                 columns={columns}
+                sort={sort}
+                onSort={setSort}
                 emptyState={
                   <EmptyState
                     title={debouncedSearch || status || roleId ? 'No users match these filters' : 'No admin users yet'}
@@ -320,7 +327,9 @@ export function UsersPage() {
             </div>
           </>
         )}
-        {users.data?.meta ? <Pagination meta={{ ...users.data.meta, total }} onPageChange={setPage} /> : null}
+        {users.data?.meta ? (
+          <Pagination meta={{ ...users.data.meta, total }} onPageChange={setPage} onPageSizeChange={setPageSize} />
+        ) : null}
       </Card>
 
       {formOpen ? (
