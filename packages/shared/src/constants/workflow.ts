@@ -123,6 +123,10 @@ export const GST_STATES = [
   ['97', 'Other Territory'],
 ] as const;
 
+/** Papers of our purchasing: the order we give a supplier, and the bill the supplier sends. */
+export const PURCHASE_KINDS = ['order', 'bill'] as const;
+export type PurchaseKind = (typeof PURCHASE_KINDS)[number];
+
 export const UNITS = ['PCS', 'KGS', 'NOS', 'SET', 'MTR', 'BOX', 'LOT', 'OTHER'] as const;
 /** Units counted in whole pieces; the rest may be ordered in fractions. */
 export const WHOLE_UNITS: readonly string[] = ['PCS', 'NOS', 'SET', 'BOX'];

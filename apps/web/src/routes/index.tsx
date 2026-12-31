@@ -28,6 +28,40 @@ const SettingsPage = lazy(() =>
   import('../features/settings/settings-page').then((m) => ({ default: m.SettingsPage })),
 );
 
+/** Papers for printing. They stand alone, without the menu around them. */
+const PRINT_PAGES: Array<[path: string, permission: string, page: ComponentType]> = [
+  [
+    '/print/orders/:id',
+    'orders.view',
+    lazy(() => import('../features/print/print-pages').then((m) => ({ default: m.PrintOrderPage }))),
+  ],
+  [
+    '/print/purchases/:id',
+    'purchases.view',
+    lazy(() => import('../features/print/print-pages').then((m) => ({ default: m.PrintPurchasePage }))),
+  ],
+  [
+    '/print/attendance',
+    'people.view',
+    lazy(() => import('../features/print/print-pages').then((m) => ({ default: m.PrintAttendancePage }))),
+  ],
+  [
+    '/print/production/:id',
+    'production.view',
+    lazy(() => import('../features/print/print-pages').then((m) => ({ default: m.PrintProductionPage }))),
+  ],
+  [
+    '/print/cnc-form',
+    'production.view',
+    lazy(() => import('../features/print/print-pages').then((m) => ({ default: m.PrintCncFormPage }))),
+  ],
+  [
+    '/print/jobwork',
+    'jobwork.view',
+    lazy(() => import('../features/print/print-pages').then((m) => ({ default: m.PrintRegisterPage }))),
+  ],
+];
+
 /** ERP pages: path, permission, component. */
 const MODULE_PAGES: Array<[path: string, permission: string, page: ComponentType]> = [
   [
@@ -39,6 +73,26 @@ const MODULE_PAGES: Array<[path: string, permission: string, page: ComponentType
     '/orders/:id',
     'orders.view',
     lazy(() => import('../features/orders/order-page').then((m) => ({ default: m.OrderPage }))),
+  ],
+  [
+    '/supplier-orders',
+    'purchases.view',
+    lazy(() => import('../features/purchases/purchases-page').then((m) => ({ default: m.SupplierOrdersPage }))),
+  ],
+  [
+    '/purchase-bills',
+    'purchases.view',
+    lazy(() => import('../features/purchases/purchases-page').then((m) => ({ default: m.PurchaseBillsPage }))),
+  ],
+  [
+    '/supplier-orders/:id',
+    'purchases.view',
+    lazy(() => import('../features/purchases/purchase-page').then((m) => ({ default: m.PurchasePage }))),
+  ],
+  [
+    '/purchase-bills/:id',
+    'purchases.view',
+    lazy(() => import('../features/purchases/purchase-page').then((m) => ({ default: m.PurchasePage }))),
   ],
   ['/jobs', 'jobs.view', lazy(() => import('../features/jobs/jobs-page').then((m) => ({ default: m.JobsPage })))],
   ['/jobs/:id', 'jobs.view', lazy(() => import('../features/jobs/job-page').then((m) => ({ default: m.JobPage })))],
@@ -166,6 +220,19 @@ export function AppRoutes() {
       />
 
       <Route element={<ProtectedRoute />}>
+        {PRINT_PAGES.map(([path, permission, Page]) => (
+          <Route
+            key={path}
+            path={path}
+            element={
+              <RequirePermission permissions={[permission]}>
+                <Lazy>
+                  <Page />
+                </Lazy>
+              </RequirePermission>
+            }
+          />
+        ))}
         <Route element={<AppLayout />}>
           <Route index element={<Navigate to="/dashboard" replace />} />
           <Route

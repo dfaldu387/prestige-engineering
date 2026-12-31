@@ -50,7 +50,15 @@ mastersRouter.use(asyncRoute(authenticate));
  */
 mastersRouter.get(
   '/lookups',
-  requireAny('masters.view', 'orders.view', 'jobs.view', 'quality.view', 'jobwork.view', 'dispatch.view'),
+  requireAny(
+    'masters.view',
+    'orders.view',
+    'purchases.view',
+    'jobs.view',
+    'quality.view',
+    'jobwork.view',
+    'dispatch.view',
+  ),
   asyncRoute(async (_req, res) => sendOk(res, await service.lookups())),
 );
 

@@ -25,7 +25,7 @@ filesRouter.use(asyncRoute(authenticate));
 const FILE_DIR = path.resolve(process.cwd(), env.UPLOAD_DIR, 'files');
 const TEMPLATE_DIR = fileURLToPath(new URL('../../../templates', import.meta.url));
 /** Modules that attach documents. A file opens only for people who may view that module. */
-const moduleSchema = z.object({ module: z.enum(['orders', 'jobwork', 'masters', 'dispatch']) });
+const moduleSchema = z.object({ module: z.enum(['orders', 'purchases', 'jobwork', 'masters', 'dispatch']) });
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -46,7 +46,7 @@ function detect(buf: Buffer): { ext: string; mime: string } | null {
  *     tags: [Files]
  *     summary: Upload a PDF or image for an order, jobwork challan, part drawing or sales invoice
  *     parameters:
- *       - { name: module, in: query, required: true, schema: { type: string, enum: [orders, jobwork, masters, dispatch] } }
+ *       - { name: module, in: query, required: true, schema: { type: string, enum: [orders, purchases, jobwork, masters, dispatch] } }
  *     responses:
  *       201: { description: Id and name to store on the record }
  * /files/{id}:

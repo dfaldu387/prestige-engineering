@@ -1,4 +1,12 @@
-import type { Attachment, InspectionRow, PartDimension, SpecRow, Stage } from '@abvigor/shared';
+import type {
+  Attachment,
+  CompanyKey,
+  PurchaseKind,
+  InspectionRow,
+  PartDimension,
+  SpecRow,
+  Stage,
+} from '@abvigor/shared';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -248,6 +256,8 @@ export const notifications = pgTable(
 
 const weight = (name: string) => numeric(name, { precision: 12, scale: 3, mode: 'number' });
 const amount = (name: string) => numeric(name, { precision: 14, scale: 3, mode: 'number' });
+const rate = (name: string) => numeric(name, { precision: 14, scale: 4, mode: 'number' });
+const money = (name: string) => numeric(name, { precision: 14, scale: 2, mode: 'number' });
 const isActive = () => boolean('is_active').notNull().default(true);
 const createdBy = () => uuid('created_by').references(() => admins.id, { onDelete: 'set null' });
 const attachments = () => jsonb('attachments').$type<Attachment[]>().notNull().default([]);
@@ -271,6 +281,7 @@ export const parties = pgTable(
     city: varchar('city', { length: 80 }),
     state: varchar('state', { length: 80 }),
     pinCode: varchar('pin_code', { length: 10 }),
+    msme: varchar('msme', { length: 30 }),
     category: varchar('category', { length: 80 }),
     remarks: text('remarks'),
     isActive: isActive(),
@@ -279,7 +290,8 @@ export const parties = pgTable(
   },
   (t) => [
     uniqueIndex('parties_kind_name_uidx').on(t.kind, sql`lower(${t.name})`),
-    uniqueIndex('parties_kind_gst_uidx').on(t.kind, t.gst),
+    // Units of one company share its GST number, each at its own address.
+    uniqueIndex('parties_kind_gst_address_uidx').on(t.kind, t.gst, sql`lower(coalesce(${t.address}, ''))`),
     check('parties_kind_chk', sql`${t.kind} in ('customer', 'supplier', 'processor')`),
   ],
 );
@@ -361,6 +373,8 @@ export const employees = pgTable('employees', {
   email: varchar('email', { length: 254 }),
   joinDate: date('join_date'),
   shift: varchar('shift', { length: 20 }),
+  shiftHours: numeric('shift_hours', { precision: 4, scale: 2, mode: 'number' }),
+  cardNo: varchar('card_no', { length: 30 }),
   remarks: text('remarks'),
   isActive: isActive(),
   /** Row of this employee in the company's attendance workbook, so the monthly export fills the same line. */
@@ -377,8 +391,8 @@ export const attendance = pgTable(
       .references(() => employees.id, { onDelete: 'restrict' }),
     date: date('date').notNull(),
     status: varchar('status', { length: 2 }).$type<'P' | 'A' | 'L' | 'HD'>().notNull(),
-    ot1: numeric('ot1', { precision: 4, scale: 1, mode: 'number' }),
-    ot2: numeric('ot2', { precision: 4, scale: 1, mode: 'number' }),
+    ot1: numeric('ot1', { precision: 5, scale: 2, mode: 'number' }),
+    ot2: numeric('ot2', { precision: 5, scale: 2, mode: 'number' }),
     tiffin: boolean('tiffin').notNull().default(false),
     updatedAt: updatedAt(),
   },
@@ -502,6 +516,7 @@ export const buyerOrders = pgTable(
   'buyer_orders',
   {
     id: id(),
+    company: varchar('company', { length: 10 }).$type<CompanyKey>().notNull().default('abvigor'),
     customerId: uuid('customer_id')
       .notNull()
       .references(() => parties.id, { onDelete: 'restrict' }),
@@ -544,10 +559,78 @@ export const buyerOrderLines = pgTable(
     unit: varchar('unit', { length: 10 }).notNull().default('PCS'),
     /** The quantity in pieces. Job cards and dispatches are compared with this, whatever the unit. */
     pcs: integer('pcs').notNull(),
+    hsn: varchar('hsn', { length: 8 }),
+    rate: rate('rate'),
+    gst: numeric('gst', { precision: 5, scale: 2, mode: 'number' }),
   },
   (t) => [
     index('buyer_order_lines_order_idx').on(t.orderId, t.sequence),
     check('buyer_order_lines_qty_chk', sql`${t.qty} > 0`),
+  ],
+);
+
+/** Purchase orders we give to suppliers, and the bills they send. */
+export const purchases = pgTable(
+  'purchases',
+  {
+    id: id(),
+    kind: varchar('kind', { length: 5 }).$type<PurchaseKind>().notNull(),
+    supplierId: uuid('supplier_id')
+      .notNull()
+      .references(() => parties.id, { onDelete: 'restrict' }),
+    number: varchar('number', { length: 60 }).notNull(),
+    date: date('date').notNull(),
+    reference: varchar('reference', { length: 120 }),
+    orderDate: date('order_date'),
+    deliveryDate: date('delivery_date'),
+    deliveryAt: varchar('delivery_at', { length: 120 }),
+    paymentTerm: varchar('payment_term', { length: 60 }),
+    discount: money('discount').notNull().default(0),
+    /** Grand total as printed. */
+    total: money('total').notNull(),
+    /** Set by hand on an order that will not be billed in full. */
+    closed: boolean('closed').notNull().default(false),
+    note: text('note'),
+    attachments: attachments(),
+    createdBy: createdBy(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex('purchases_order_number_uidx')
+      .on(sql`lower(${t.number})`)
+      .where(sql`${t.kind} = 'order'`),
+    // Suppliers start their bill numbers again every financial year.
+    uniqueIndex('purchases_bill_number_uidx')
+      .on(t.supplierId, sql`lower(${t.number})`, sql`extract(year from ${t.date} - interval '3 months')`)
+      .where(sql`${t.kind} = 'bill'`),
+    index('purchases_date_idx').on(t.kind, t.date),
+    check('purchases_kind_chk', sql`${t.kind} in ('order', 'bill')`),
+  ],
+);
+
+export const purchaseLines = pgTable(
+  'purchase_lines',
+  {
+    id: id(),
+    purchaseId: uuid('purchase_id')
+      .notNull()
+      .references(() => purchases.id, { onDelete: 'cascade' }),
+    sequence: integer('sequence').notNull(),
+    /** On a bill: the line of our order it is against. */
+    orderLineId: uuid('order_line_id').references((): AnyPgColumn => purchaseLines.id, { onDelete: 'restrict' }),
+    item: varchar('item', { length: 300 }).notNull(),
+    hsn: varchar('hsn', { length: 8 }),
+    qty: amount('qty'),
+    rate: rate('rate'),
+    packing: money('packing'),
+    discount: money('discount'),
+    taxable: money('taxable').notNull(),
+    gst: numeric('gst', { precision: 5, scale: 2, mode: 'number' }).notNull(),
+  },
+  (t) => [
+    index('purchase_lines_purchase_idx').on(t.purchaseId, t.sequence),
+    index('purchase_lines_order_line_idx').on(t.orderLineId),
   ],
 );
 
@@ -654,7 +737,11 @@ export const jobwork = pgTable(
   (t) => [
     index('jobwork_job_idx').on(t.jobId),
     index('jobwork_processor_idx').on(t.processorId, t.outDate),
-    check('jobwork_pcs_chk', sql`${t.outPcs} > 0`),
+    // Goods that were weighed but not counted have 0 pieces.
+    check(
+      'jobwork_pcs_chk',
+      sql`${t.outPcs} > 0 or (${t.outPcs} = 0 and coalesce(${t.outKgs}, 0) > 0 and ${t.jobId} is null)`,
+    ),
   ],
 );
 
@@ -674,7 +761,10 @@ export const jobworkReceipts = pgTable(
     createdBy: createdBy(),
     createdAt: createdAt(),
   },
-  (t) => [index('jobwork_receipts_jobwork_idx').on(t.jobworkId), check('jobwork_receipts_pcs_chk', sql`${t.pcs} > 0`)],
+  (t) => [
+    index('jobwork_receipts_jobwork_idx').on(t.jobworkId),
+    check('jobwork_receipts_pcs_chk', sql`${t.pcs} > 0 or (${t.pcs} = 0 and coalesce(${t.kgs}, 0) > 0)`),
+  ],
 );
 
 export const dispatches = pgTable(

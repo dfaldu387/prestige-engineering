@@ -59,6 +59,7 @@ const NUMBER_COLUMNS = {
   employees: 'code',
   buyer_orders: 'po_no',
   jobwork: 'challan_no',
+  purchases: 'number',
 } as const;
 
 /** Indian financial year of a date, e.g. 26-27. */
@@ -71,12 +72,18 @@ export function financialYear(day: string): string {
  * Next number in a document series, e.g. JC/26-27/42. Continues from the highest number already
  * used, so typing the first one by hand is enough to carry on from the paper records.
  */
-export async function nextNumber(tx: Tx, table: keyof typeof NUMBER_COLUMNS, prefix: string, pad = 0) {
+export async function nextNumber(
+  tx: Tx,
+  table: keyof typeof NUMBER_COLUMNS,
+  prefix: string,
+  pad = 0,
+  where = sql`true`,
+) {
   const column = sql.identifier(NUMBER_COLUMNS[table]);
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${table}))`);
   const [row] = await rowsOf<{ last: number | null }>(
     sql`select max(substring(${column} from ${prefix.length + 1}::int)::int) as last
-        from ${sql.identifier(table)} where ${column} ~ ${`^${prefix}[0-9]{1,9}$`}`,
+        from ${sql.identifier(table)} where ${column} ~ ${`^${prefix}[0-9]{1,9}$`} and ${where}`,
     tx,
   );
   return `${prefix}${String((row?.last ?? 0) + 1).padStart(pad, '0')}`;

@@ -9,6 +9,7 @@ import {
   type AttendanceRow,
   type RosterEmployee,
 } from '@abvigor/shared';
+import { PdfButton } from '../../components/common/pdf-button';
 import { PageHeader } from '../../components/common/page-header';
 import { SearchInput } from '../../components/common/search-input';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../../components/common/state-views';
@@ -82,6 +83,7 @@ export function AttendancePage() {
             >
               <FileSpreadsheet aria-hidden="true" /> Excel
             </Button>
+            <PdfButton to={`/print/attendance?month=${month}`} label="Month PDF" />
           </>
         }
       />
@@ -219,7 +221,7 @@ function DaySheet({ day, people, rows }: { day: string; people: RosterEmployee[]
                         type="number"
                         min={0}
                         max={24}
-                        step={0.5}
+                        step={0.25}
                         className="w-20"
                         disabled={!mayEdit}
                         aria-label={`${k === 'ot1' ? 'Overtime 1' : 'Overtime 2'} of ${p.name}`}

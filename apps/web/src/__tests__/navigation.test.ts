@@ -26,7 +26,7 @@ describe('navigation visibility', () => {
   const everything = () => true;
   const nothing = () => false;
 
-  it('has each of AB Vigor’s modules once, then the buyer master, supplier master and production report they asked for, and no others', () => {
+  it('has each of AB Vigor’s modules once, then the buyer master, supplier master, purchase papers and production report they asked for, and no others', () => {
     const titles = NAV_ITEMS.filter((i) => !['users', 'access', 'settings'].includes(i.id)).map((i) => i.title);
     expect(titles).toEqual([
       'Overview',
@@ -35,6 +35,8 @@ describe('navigation visibility', () => {
       'Jobwork',
       'Processor master',
       'Supplier master',
+      'Supplier purchase orders',
+      'Purchase bills',
       'Receiving QC',
       'Cutting QC',
       'Setup QC · F QC 02',

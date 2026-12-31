@@ -1,7 +1,16 @@
 import { useFieldArray, type FieldValues, type UseFormReturn } from 'react-hook-form';
 import { Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { CURRENCIES, UNITS, buyerOrderSchema, type Attachment, type BuyerOrder, type Lookups } from '@abvigor/shared';
+import {
+  COMPANIES,
+  COMPANY_KEYS,
+  CURRENCIES,
+  UNITS,
+  buyerOrderSchema,
+  type Attachment,
+  type BuyerOrder,
+  type Lookups,
+} from '@abvigor/shared';
 import { AttachmentsField, uploadFile } from '../../components/common/attachments';
 import { FormLoadError, MasterHelp } from '../../components/common/master-help';
 import { FieldGrid, FieldInput, RecordDialog, errorAt } from '../../components/common/record-dialog';
@@ -21,6 +30,9 @@ const BLANK = {
   qty: '',
   invoicedQty: '',
   unit: 'PCS',
+  hsn: '',
+  rate: '',
+  gst: '',
 };
 
 export function OrderDialog({
@@ -45,7 +57,7 @@ export function OrderDialog({
       submitLabel="Save order"
       size="xl"
       schema={buyerOrderSchema}
-      defaults={order ?? { poDate: shopToday(), currency: 'INR', attachments: [], lines: [BLANK] }}
+      defaults={order ?? { company: 'abvigor', poDate: shopToday(), currency: 'INR', attachments: [], lines: [BLANK] }}
       onClose={onClose}
       onSave={async (input) => {
         const saved = await (order
@@ -75,6 +87,12 @@ export function OrderDialog({
               { name: 'salesInvoiceNo', label: 'AB Vigor sales invoice no.' },
               { name: 'salesInvoiceDate', label: 'Sales invoice date', type: 'date' },
               { name: 'currency', label: 'Currency', type: 'select', options: plain(CURRENCIES) },
+              {
+                name: 'company',
+                label: 'Order taken by',
+                type: 'select',
+                options: COMPANY_KEYS.map((k) => ({ value: k, label: COMPANIES[k].name })),
+              },
               { name: 'remarks', label: 'Remarks', type: 'textarea' },
             ]}
           />
@@ -123,7 +141,7 @@ function Lines({
     <section>
       <h3 className="mb-1.5 text-sm font-semibold">Items</h3>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[1000px] text-sm">
+        <table className="w-full min-w-[1240px] text-sm">
           <thead className="text-left text-xs text-muted-foreground">
             <tr>
               <th className="w-36 pb-1 font-medium">Line</th>
@@ -133,6 +151,9 @@ function Lines({
               <th className="w-28 pb-1 font-medium">PO qty</th>
               <th className="w-28 pb-1 font-medium">Invoiced qty</th>
               <th className="w-24 pb-1 font-medium">Unit</th>
+              <th className="w-24 pb-1 font-medium">HSN/SAC</th>
+              <th className="w-24 pb-1 font-medium">Rate</th>
+              <th className="w-20 pb-1 font-medium">GST %</th>
               <th className="w-20 pb-1 text-right font-medium">Balance</th>
               <th className="w-8" />
             </tr>
@@ -169,6 +190,9 @@ function Lines({
                       { name: 'qty', label: 'PO quantity', type: 'number', step: 'any' },
                       { name: 'invoicedQty', label: 'Invoiced quantity', type: 'number', step: 'any' },
                       { name: 'unit', label: 'Unit', type: 'select', options: plain(UNITS) },
+                      { name: 'hsn', label: 'HSN/SAC' },
+                      { name: 'rate', label: 'Rate', type: 'number', step: 'any' },
+                      { name: 'gst', label: 'GST %', type: 'number', step: 'any' },
                     ] as const
                   ).map((def) => {
                     const error = errorAt(errors, at(def.name));

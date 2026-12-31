@@ -25,6 +25,7 @@ import {
 } from '../../utils/query.js';
 import { change } from '../../utils/record.js';
 import { paginationMeta } from '../../utils/response.js';
+import { PARTY_ON_PAPER } from '../masters/masters.query.js';
 import { listJobs } from '../jobs/jobs.service.js';
 import { dispatchList } from '../dispatches/dispatches.query.js';
 
@@ -76,7 +77,7 @@ const orderRows = (where: SQL, having: SQL, limit: SQL, order: SQL = NEWEST) =>
 
 const LINE = sql`l.id, l.type, l.part_id as "partId", p.part_no as "partNo", p.name as "partName",
           l.buyer_part_no as "buyerPartNo", l.description, l.qty::float8 as qty, l.unit, l.pcs, g.planned, g.accepted, g.sent, g.dispatched,
-          l.invoiced_qty::float8 as "invoicedQty"`;
+          l.invoiced_qty::float8 as "invoicedQty", l.hsn, l.rate::float8 as rate, l.gst::float8 as gst`;
 
 const lineRows = (orderId: string, executor?: Executor) =>
   rowsOf<BuyerOrderLine>(
@@ -114,10 +115,21 @@ export const ordersService = {
     const [summary] = await orderRows(sql`o.id = ${id}`, sql`true`, sql``);
     if (!summary) throw errors.notFound('Buyer order');
     const [head] = await rowsOf<
-      Pick<BuyerOrder, 'customerId' | 'currency' | 'remarks' | 'attachments' | 'salesInvoiceNo' | 'salesInvoiceDate'>
+      Pick<
+        BuyerOrder,
+        | 'company'
+        | 'customer'
+        | 'customerId'
+        | 'currency'
+        | 'remarks'
+        | 'attachments'
+        | 'salesInvoiceNo'
+        | 'salesInvoiceDate'
+      >
     >(
-      sql`select customer_id as "customerId", currency, remarks, attachments,
-            sales_invoice_no as "salesInvoiceNo", sales_invoice_date::text as "salesInvoiceDate" from buyer_orders where id = ${id}`,
+      sql`select o.company, o.customer_id as "customerId", ${PARTY_ON_PAPER} as customer, o.currency, o.remarks, o.attachments,
+            o.sales_invoice_no as "salesInvoiceNo", o.sales_invoice_date::text as "salesInvoiceDate"
+          from buyer_orders o join parties p on p.id = o.customer_id where o.id = ${id}`,
     );
     const [lines, dispatches, jobs, history] = await Promise.all([
       lineRows(id),

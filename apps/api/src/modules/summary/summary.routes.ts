@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import { HIDDEN_MODULES, STAGES, STAGE_LABELS, type ErpSummary } from '@abvigor/shared';
 import { authenticate } from '../../middleware/authenticate.js';
 import { actorHas, requirePermission } from '../../middleware/authorize.js';
+import { stillOutside } from '../jobwork/jobwork.query.js';
 import { asyncRoute } from '../../utils/async.js';
 import { SHOP_TODAY, rowsOf } from '../../utils/query.js';
 import { sendOk } from '../../utils/response.js';
@@ -10,6 +11,9 @@ import { listJobs } from '../jobs/jobs.service.js';
 
 export const summaryRouter = Router();
 summaryRouter.use(asyncRoute(authenticate));
+
+/** For the sums of each challan, named `w` in the queries below. */
+const HELD = stillOutside(sql`w.out_pcs`, sql`w.out_kgs`, sql`w.pcs`, sql`w.kgs`);
 
 interface Counts {
   openOrders: number;
@@ -48,20 +52,21 @@ summaryRouter.get(
             select 1 from buyer_order_lines l where l.order_id = o.id and l.invoiced_qty < l.qty and l.pcs > (
               select coalesce(sum(d.qty), 0) from dispatches d join jobs j on j.id = d.job_id
               where j.order_line_id = l.id)))::int as "openOrders",
-          (select coalesce(sum(out_pcs - pcs), 0) from w where out_pcs > pcs)::int as "jobworkPcs",
-          (select coalesce(sum(greatest(coalesce(out_kgs, 0) - kgs, 0)), 0) from w where out_pcs > pcs)::float8 as "jobworkKgs",
-          (select count(*) from w where pcs >= out_pcs and not invoice_received)::int as "invoicesPending",
+          (select coalesce(sum(out_pcs - pcs), 0) from w where ${HELD})::int as "jobworkPcs",
+          (select coalesce(sum(greatest(coalesce(out_kgs, 0) - kgs, 0)), 0) from w where ${HELD})::float8 as "jobworkKgs",
+          (select count(*) from w where not ${HELD} and not invoice_received)::int as "invoicesPending",
           (select count(*) from i where date = ${SHOP_TODAY})::int as "inspectionsToday",
           (select round(100.0 * count(*) filter (where status <> 'rejected') / nullif(count(*), 0)) from i)::int as "passRate",
           (select count(*) from i where status = 'accepted')::int as accepted,
           (select count(*) from i where status = 'deviation')::int as deviation,
           (select count(*) from i where status = 'rejected')::int as "rejected30"`),
       listJobs(sql`j.cancelled_at is null and j.closed_at is null`),
-      rowsOf<{ challanNo: string; name: string; pcs: number }>(sql`
-        select w.challan_no as "challanNo", p.name, (w.out_pcs - coalesce(sum(r.pcs), 0))::int as pcs
+      rowsOf<{ challanNo: string; name: string; pcs: number; kgs: number }>(sql`
+        select w.challan_no as "challanNo", p.name, (w.out_pcs - coalesce(sum(r.pcs), 0))::int as pcs,
+          (coalesce(w.out_kgs, 0) - coalesce(sum(r.kgs), 0))::float8 as kgs
         from jobwork w join parties p on p.id = w.processor_id left join jobwork_receipts r on r.jobwork_id = w.id
         where w.due_date < ${SHOP_TODAY} group by w.id, p.name
-        having w.out_pcs > coalesce(sum(r.pcs), 0) order by w.due_date limit 5`),
+        having ${stillOutside(sql`w.out_pcs`, sql`w.out_kgs`, sql`sum(r.pcs)`, sql`sum(r.kgs)`)} order by w.due_date limit 5`),
       rowsOf<{ code: string; name: string; due: string; overdue: boolean }>(sql`
         select code, name, to_char(next_due, 'DD Mon YYYY') as due, next_due < ${SHOP_TODAY} as overdue
         from instruments where status = 'active' and next_due <= ${SHOP_TODAY} + 30 order by next_due limit 5`),
@@ -76,7 +81,7 @@ summaryRouter.get(
           select x.processor_id, x.out_pcs, x.out_kgs, coalesce(sum(r.pcs), 0) as pcs, coalesce(sum(r.kgs), 0) as kgs
           from jobwork x left join jobwork_receipts r on r.jobwork_id = x.id group by x.id
         ) w join parties p on p.id = w.processor_id
-        where w.out_pcs > w.pcs group by p.id order by pcs desc limit 6`),
+        where ${HELD} group by p.id order by pcs desc, kgs desc limit 6`),
     ]);
     const open = jobs.filter((j) => j.status === 'open');
     const late = open.filter((j) => j.late);
@@ -120,7 +125,7 @@ summaryRouter.get(
           ? jobworkLate.map((w) => ({
               kind: 'jobwork' as const,
               title: `Challan ${w.challanNo} is overdue`,
-              detail: `${w.pcs} pcs with ${w.name}`,
+              detail: `${w.pcs ? `${w.pcs} pcs` : `${w.kgs} kg`} with ${w.name}`,
               to: `/jobwork?search=${encodeURIComponent(w.challanNo)}`,
             }))
           : []),

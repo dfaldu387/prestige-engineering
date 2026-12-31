@@ -6,6 +6,7 @@
 export const PERMISSION_MODULES = [
   'dashboard',
   'orders',
+  'purchases',
   'jobs',
   'quality',
   'jobwork',
@@ -37,6 +38,7 @@ export interface PermissionDefinition {
 export const PERMISSION_CATEGORIES: Record<PermissionModule, string> = {
   dashboard: 'Dashboard',
   orders: 'Buyer Orders',
+  purchases: 'Supplier Orders & Bills',
   jobs: 'Job Cards',
   quality: 'Quality Inspection',
   jobwork: 'Jobwork',
@@ -54,6 +56,12 @@ export const PERMISSION_CATEGORIES: Record<PermissionModule, string> = {
 /** ERP modules share the same three rights, so they are built from one list. */
 const ERP_RIGHTS: Array<[module: PermissionModule, view: string, edit: string, remove: string]> = [
   ['orders', 'View buyer orders', 'Add and edit buyer orders', 'Cancel buyer orders'],
+  [
+    'purchases',
+    'View supplier orders and purchase bills',
+    'Add and edit supplier orders and purchase bills',
+    'Delete supplier orders and purchase bills',
+  ],
   ['jobs', 'View job cards and the job board', 'Raise and edit job cards', 'Cancel job cards'],
   ['quality', 'View inspection reports', 'Record and correct inspection reports', 'Delete inspection reports'],
   ['jobwork', 'View jobwork challans', 'Send out and receive jobwork', 'Delete jobwork challans and receipts'],

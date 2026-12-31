@@ -33,7 +33,7 @@ export const DEFAULT_ROLES: readonly DefaultRoleDefinition[] = [
     locked: false,
     permissions: [
       'dashboard.view',
-      ...full('orders', 'jobs', 'quality', 'jobwork', 'dispatch', 'masters', 'people', 'production'),
+      ...full('orders', 'purchases', 'jobs', 'quality', 'jobwork', 'dispatch', 'masters', 'people', 'production'),
       'users.view',
       'users.create',
       'users.edit',
@@ -55,7 +55,7 @@ export const DEFAULT_ROLES: readonly DefaultRoleDefinition[] = [
     locked: false,
     permissions: [
       'dashboard.view',
-      ...full('orders', 'jobs', 'quality', 'jobwork', 'dispatch', 'production'),
+      ...full('orders', 'purchases', 'jobs', 'quality', 'jobwork', 'dispatch', 'production'),
       ...work('masters', 'people'),
       'users.view',
       'users.edit',
@@ -95,7 +95,7 @@ export const DEFAULT_ROLES: readonly DefaultRoleDefinition[] = [
     locked: false,
     permissions: [
       'dashboard.view',
-      ...work('orders', 'dispatch', 'masters'),
+      ...work('orders', 'purchases', 'dispatch', 'masters'),
       ...see('jobs', 'quality', 'jobwork', 'production'),
       ...PROFILE_SELF_SERVICE,
     ],

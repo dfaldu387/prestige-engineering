@@ -4,6 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { FileUp, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { productionBand, type ProductionListItem } from '@abvigor/shared';
+import { PdfButton } from '../../components/common/pdf-button';
 import { ListPage, Stacked } from '../../components/common/list-page';
 import { Button } from '../../components/ui/button';
 import { useAuth } from '../../hooks/use-auth';
@@ -15,14 +16,18 @@ import { BAND, percent } from './production-sheet';
 export function ProductionPage() {
   const { can } = useAuth();
   const navigate = useNavigate();
+  const form = <PdfButton to="/print/cnc-form" label="Blank F PD 04 form" />;
   const actions = can('production.edit') ? (
     <>
+      {form}
       <ImportButton />
       <Button size="sm" onClick={() => navigate('/production/new')}>
         <Plus aria-hidden="true" /> New report
       </Button>
     </>
-  ) : undefined;
+  ) : (
+    form
+  );
   return (
     <ListPage<ProductionListItem>
       title="Production report"

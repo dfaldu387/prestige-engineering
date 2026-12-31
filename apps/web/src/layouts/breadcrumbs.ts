@@ -6,6 +6,8 @@ export interface Crumb {
 const LABELS: Record<string, string> = {
   dashboard: 'Overview',
   orders: 'Buyer purchase orders',
+  'supplier-orders': 'Supplier purchase orders',
+  'purchase-bills': 'Purchase bills',
   receiving: 'Receiving QC',
   cutting: 'Cutting QC',
   setup: 'Setup QC',

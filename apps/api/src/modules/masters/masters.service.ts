@@ -49,6 +49,7 @@ import {
   type SortColumns,
 } from '../../utils/query.js';
 import { change } from '../../utils/record.js';
+import { OUTSIDE } from '../jobwork/jobwork.query.js';
 import { paginationMeta } from '../../utils/response.js';
 
 const page = (q: ErpListQuery) => sql`limit ${q.pageSize} offset ${(q.page - 1) * q.pageSize}`;
@@ -109,11 +110,12 @@ const PART_SORT: SortColumns = {
 };
 
 const PARTY = sql`p.id, p.kind, p.code, p.name, p.company_name as "companyName", p.contact_person as "contactPerson",
-  p.mobile, p.alt_mobile as "altMobile", p.email, p.gst, p.pan, p.address, p.city, p.state, p.pin_code as "pinCode",
+  p.mobile, p.alt_mobile as "altMobile", p.email, p.gst, p.pan, p.address, p.city, p.state, p.pin_code as "pinCode", p.msme,
   p.category, p.remarks, p.is_active as "isActive"`;
 const MACHINE = sql`id, number, name, type, location, remarks, is_active as "isActive"`;
 const PROCESS = sql`id, name, category, description, sequence, is_active as "isActive"`;
-const EMPLOYEE = sql`id, code, name, department, designation, mobile, email, join_date::text as "joinDate", shift, remarks,
+const EMPLOYEE = sql`id, code, name, department, designation, mobile, email, join_date::text as "joinDate", shift,
+  shift_hours::float8 as "shiftHours", card_no as "cardNo", remarks,
   is_active as "isActive"`;
 const INSTRUMENT = sql`id, code, name, type, serial_no as "serialNo", manufacturer, model, range, least_count as "leastCount",
   location, custodian, cycle, cycle_unit as "cycleUnit", gauge_type as "gaugeType", thread_spec as "threadSpec", gauge_id_no as "gaugeIdNo", remarks,
@@ -179,7 +181,7 @@ export const mastersService = {
             from jobwork w
             left join (select jobwork_id, sum(pcs) as pcs, sum(kgs) as kgs from jobwork_receipts group by 1) r
               on r.jobwork_id = w.id
-            where w.out_pcs > coalesce(r.pcs, 0)
+            where ${OUTSIDE}
             group by 1
           ) b on b.processor_id = p.id
           where p.kind = ${kind} and (${q.includeInactive} or p.is_active)
@@ -195,7 +197,7 @@ export const mastersService = {
     return change(
       req,
       `party.${id ? 'updated' : 'created'}`,
-      { duplicate: 'That name or GST number is already in the list' },
+      { duplicate: 'That name, or that GST number at the same address, is already in the list' },
       async (tx) => {
         const [row] = id
           ? await tx

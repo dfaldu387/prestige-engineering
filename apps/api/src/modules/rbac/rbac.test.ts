@@ -365,6 +365,7 @@ describe('RBAC: authorization, escalation prevention and Super Admin invariants'
       expect(modules).toEqual([
         'dashboard',
         'orders',
+        'purchases',
         'jobs',
         'quality',
         'jobwork',

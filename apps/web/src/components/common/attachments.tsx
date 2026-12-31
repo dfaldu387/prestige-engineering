@@ -3,7 +3,7 @@ import { Paperclip, X } from 'lucide-react';
 import type { Attachment } from '@abvigor/shared';
 import { API_BASE, api } from '../../lib/api';
 
-export type FileModule = 'orders' | 'jobwork' | 'masters' | 'dispatch';
+export type FileModule = 'orders' | 'purchases' | 'jobwork' | 'masters' | 'dispatch';
 
 export async function uploadFile(module: FileModule, file: File): Promise<Attachment> {
   const form = new FormData();

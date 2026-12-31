@@ -43,7 +43,8 @@ attendanceRouter.get(
     // People who left stay on the sheet of the months they worked. Those with a line in the attendance
     // workbook are always sent, so the export can clear or reuse that line.
     const employees = await rowsOf<RosterEmployee>(
-      sql`select e.id, e.code, e.name, e.department, e.is_active as "isActive", e.template_row as "templateRow"
+      sql`select e.id, e.code, e.name, e.department,
+            e.shift_hours::float8 as "shiftHours", e.card_no as "cardNo", e.is_active as "isActive", e.template_row as "templateRow"
           from employees e
           where e.is_active or e.template_row is not null or exists (select 1 from attendance a where a.employee_id = e.id and ${inMonth})
           order by lower(e.name)`,

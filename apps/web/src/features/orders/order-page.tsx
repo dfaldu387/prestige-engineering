@@ -3,13 +3,14 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ClipboardList, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
-import type { BuyerOrder, BuyerOrderLine, JobListItem } from '@abvigor/shared';
+import { COMPANIES, lineTaxable, type BuyerOrder, type BuyerOrderLine, type JobListItem } from '@abvigor/shared';
 import { AttachmentLinks } from '../../components/common/attachments';
 import { DataTable } from '../../components/common/data-table';
 import { DispatchTable } from '../dispatch/dispatch-table';
 import { Facts, MoreDetails } from '../../components/common/more-details';
 import { Stacked, StatePill } from '../../components/common/list-page';
 import { PageHeader } from '../../components/common/page-header';
+import { PdfButton } from '../../components/common/pdf-button';
 import { PrintButton } from '../../components/common/print-button';
 import { EmptyState, ErrorState, LoadingSkeleton } from '../../components/common/state-views';
 import { Button } from '../../components/ui/button';
@@ -19,7 +20,7 @@ import { useAuth } from '../../hooks/use-auth';
 import { actionLabel } from '../../lib/activity';
 import { api } from '../../lib/api';
 import { ORDER_BADGE, useRecord } from '../../lib/erp';
-import { formatDateTime, formatDay, formatNumber } from '../../lib/format';
+import { formatDateTime, formatDay, formatMoney, formatNumber } from '../../lib/format';
 import { JobDialog, type JobSeed } from '../jobs/job-dialog';
 import { JobTable } from '../jobs/job-table';
 import { OrderDialog } from './order-dialog';
@@ -54,6 +55,7 @@ export function OrderPage() {
         actions={
           <>
             <StatePill badge={ORDER_BADGE[o.state]} />
+            <PdfButton to={`/print/orders/${o.id}`} label="Sales order PDF" />
             <PrintButton />
             {live && can('orders.edit') ? (
               <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
@@ -76,6 +78,7 @@ export function OrderPage() {
       <Card>
         <Facts
           items={[
+            ['Order taken by', COMPANIES[o.company].name],
             ['PO date', formatDay(o.poDate)],
             ['Delivery', formatDay(o.deliveryDate)],
             ['Sales invoice', o.salesInvoiceNo],
@@ -117,6 +120,25 @@ export function OrderPage() {
                 />
               ),
               className: 'text-right tabular-nums',
+            },
+            {
+              key: 'rate',
+              header: 'Rate',
+              cell: (l) =>
+                l.rate === null ? (
+                  '—'
+                ) : (
+                  <Stacked top={formatMoney(l.rate)} sub={l.gst === null ? null : `GST ${l.gst}%`} />
+                ),
+              className: 'text-right tabular-nums',
+              hideBelow: 'md',
+            },
+            {
+              key: 'amount',
+              header: 'Amount',
+              cell: (l) => (l.rate === null ? '—' : formatMoney(lineTaxable(l) ?? 0)),
+              className: 'text-right tabular-nums',
+              hideBelow: 'md',
             },
             {
               key: 'sent',

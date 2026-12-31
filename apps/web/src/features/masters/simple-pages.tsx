@@ -196,6 +196,13 @@ export const partyFields = (kind: Exclude<PartyKind, 'processor'>): FieldDef[] =
   { name: 'email', label: 'Email', type: 'email' },
   { name: 'city', label: 'City' },
   STATE_FIELD,
+  // Our purchase orders print these.
+  ...(kind === 'supplier'
+    ? [
+        { name: 'pinCode', label: 'PIN code' },
+        { name: 'msme', label: 'MSME number' },
+      ]
+    : []),
   { name: 'address', label: 'Address', type: 'textarea' },
 ];
 
@@ -377,13 +384,13 @@ export function ProcessorsPage() {
             sort: true,
             header: 'Material with them',
             cell: (p) =>
-              p.pendingPcs ? (
+              p.pendingPcs || p.pendingKgs ? (
                 <Link
                   onClick={(e) => e.stopPropagation()}
                   className="font-medium text-primary hover:underline"
                   to={`/jobwork?state=pending&processorId=${p.id}`}
                 >
-                  {formatNumber(p.pendingPcs)} pcs · {formatNumber(p.pendingKgs ?? 0)} kg
+                  {formatNumber(p.pendingPcs ?? 0)} pcs · {formatNumber(p.pendingKgs ?? 0)} kg
                 </Link>
               ) : (
                 'None'
@@ -489,6 +496,14 @@ export const EmployeesPage = () => (
       { name: 'designation', label: 'Designation' },
       { name: 'mobile', label: 'Mobile' },
       { name: 'shift', label: 'Shift', type: 'select', placeholder: 'Not set', options: plain(SHIFTS) },
+      {
+        name: 'shiftHours',
+        label: 'Shift hours',
+        type: 'number',
+        step: 'any',
+        hint: 'Full day, for the attendance sheet',
+      },
+      { name: 'cardNo', label: 'E.C. / A.C. no.', hint: 'As on the attendance sheet' },
     ]}
     more={[
       { name: 'code', label: 'Employee code', hint: 'Left blank, the next number is given' },

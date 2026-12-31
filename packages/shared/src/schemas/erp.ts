@@ -1,3 +1,4 @@
+import { COMPANY_KEYS, lineTaxable } from '../lib/documents.js';
 import { MAX_PRODUCTION_RUNS } from '../lib/production.js';
 import { unreadable } from '../lib/quality.js';
 import { z } from 'zod';
@@ -13,6 +14,7 @@ import {
   JOB_STATUSES,
   ORDER_LINE_TYPES,
   ORDER_STATES,
+  PURCHASE_KINDS,
   STAGES,
   UNITS,
   WHOLE_UNITS,
@@ -34,6 +36,16 @@ import {
 const optText = (max: number) =>
   z.preprocess((v) => (typeof v === 'string' ? v.trim() || null : (v ?? null)), z.string().max(max).nullable());
 const optNumber = z.preprocess(blankToNull, z.coerce.number().min(-999_999).max(999_999_999).nullable());
+/** Money and rates: never negative, blank when not known. */
+const optMoney = z.preprocess(blankToNull, z.coerce.number().min(0, 'Cannot be negative').max(999_999_999).nullable());
+const gstRate = z.coerce.number().min(0, 'Cannot be negative').max(100, 'GST is a percentage');
+const optHsn = z.preprocess(
+  (v) => (typeof v === 'string' ? v.trim() || null : (v ?? null)),
+  z
+    .string()
+    .regex(/^\d{4,8}$/, 'HSN/SAC is 4 to 8 digits')
+    .nullable(),
+);
 const optCount = z.preprocess(blankToNull, z.coerce.number().int().min(0).max(9_999_999).nullable());
 const optEmail = z.preprocess(
   (v) => (typeof v === 'string' ? v.trim() || null : (v ?? null)),
@@ -60,6 +72,7 @@ export const partySchema = z.object({
   city: optText(80),
   state: optText(80),
   pinCode: optText(10),
+  msme: optText(30),
   category: optText(80),
   remarks: optText(1000),
   isActive: z.coerce.boolean().default(true),
@@ -142,6 +155,10 @@ export const employeeSchema = z.object({
   email: optEmail,
   joinDate: optionalDate,
   shift: optText(20),
+  /** Hours of a full day, which the attendance sheet multiplies by the days present. */
+  shiftHours: z.preprocess(blankToNull, z.coerce.number().positive().max(24).nullable()),
+  /** E.C. or A.C. number, as written on the attendance sheet. */
+  cardNo: optText(30),
   remarks: optText(500),
   isActive: z.coerce.boolean().default(true),
 });
@@ -243,8 +260,13 @@ export const orderLineSchema = z.object({
     z.coerce.number().min(0, 'Cannot be negative').max(9_999_999).multipleOf(0.001, 'Use up to three decimals'),
   ),
   unit: z.enum(UNITS).default('PCS'),
+  hsn: optHsn,
+  rate: optMoney,
+  gst: z.preprocess(blankToNull, gstRate.nullable()),
 });
 export const buyerOrderSchema = z.object({
+  /** The firm of ours that takes the order. */
+  company: z.enum(COMPANY_KEYS).default('abvigor'),
   customerId: pick('the buyer'),
   /** Left blank, the order gets a number of our own. */
   poNo: optText(60),
@@ -270,6 +292,62 @@ export const buyerOrderSchema = z.object({
     }),
 });
 export type BuyerOrderInput = z.infer<typeof buyerOrderSchema>;
+
+/* ------------------------- supplier orders and bills ------------------------ */
+export const purchaseLineSchema = z
+  .object({
+    /** Kept when the record is saved again, because bills point at the lines of an order. */
+    id: optionalId,
+    /** On a bill: the line of our order it is against. */
+    orderLineId: optionalId,
+    item: requiredText('Item', 300),
+    hsn: optHsn,
+    qty: optMoney,
+    rate: optMoney,
+    /** Packing and forwarding. */
+    packing: optMoney,
+    discount: optMoney,
+    /** Left blank, it is worked out. Suppliers round it in different ways, so a bill may state its own. */
+    taxable: optMoney,
+    gst: gstRate.default(18),
+  })
+  .superRefine((l, ctx) => {
+    if (l.taxable !== null) return;
+    for (const key of ['qty', 'rate'] as const)
+      if (l[key] === null) ctx.addIssue({ code: 'custom', path: [key], message: 'Give this, or the taxable amount' });
+    if ((lineTaxable(l) ?? 0) < 0)
+      ctx.addIssue({ code: 'custom', path: ['discount'], message: 'More than the amount' });
+  });
+export const purchaseSchema = z
+  .object({
+    kind: z.enum(PURCHASE_KINDS),
+    supplierId: pick('the supplier'),
+    /** An order left blank gets the next PI number. A bill carries the supplier's own number. */
+    number: optText(60),
+    date: dateField,
+    /** Our order number, or how it was agreed, such as BY PHONE. */
+    reference: optText(120),
+    orderDate: optionalDate,
+    deliveryDate: optionalDate,
+    deliveryAt: optText(120),
+    paymentTerm: optText(60),
+    /** Off the whole order. */
+    discount: z.preprocess((v) => blankToNull(v) ?? 0, z.coerce.number().min(0, 'Cannot be negative').max(999_999_999)),
+    /** Grand total when it was rounded by hand. Left blank, it is worked out; a bill's to the rupee. */
+    total: optMoney,
+    note: optText(1000),
+    attachments,
+    lines: z.array(purchaseLineSchema).min(1, 'Add at least one item').max(200),
+  })
+  .superRefine((p, ctx) => {
+    if (p.kind === 'bill' && !p.number)
+      ctx.addIssue({ code: 'custom', path: ['number'], message: 'Bill number is required' });
+    if (p.discount > p.lines.reduce((n, l) => n + (l.taxable ?? lineTaxable(l) ?? 0), 0))
+      ctx.addIssue({ code: 'custom', path: ['discount'], message: 'More than the order comes to' });
+  });
+export type PurchaseInput = z.infer<typeof purchaseSchema>;
+/** An order the supplier will send nothing more on, though less was billed than ordered. */
+export const purchaseClosedSchema = z.object({ closed: z.boolean() });
 
 /* -------------------------------- job cards -------------------------------- */
 export const jobSchema = z.object({
@@ -368,6 +446,11 @@ const checkInvoice = (v: { invoiceReceived: boolean; invoiceNo: string | null },
     ctx.addIssue({ code: 'custom', path: ['invoiceReceived'], message: 'Choose YES, or clear the invoice number' });
 };
 
+/** Pieces that may be left uncounted, kept as 0. */
+const pieces = z.preprocess(
+  (v) => blankToNull(v) ?? 0,
+  z.coerce.number().int().min(0, 'Cannot be negative').max(9_999_999),
+);
 export const jobworkSchema = z
   .object({
     /** Blank gets our own number. */
@@ -377,7 +460,8 @@ export const jobworkSchema = z
     processorId: pick('the processor'),
     partId: pick('a part'),
     process: requiredText('Process', 80),
-    outPcs: requiredInt('Pieces', 1),
+    /** Blank when the goods were only weighed; they are then followed in kilograms. */
+    outPcs: pieces,
     outKgs: optionalWeight,
     packing: optText(80),
     dueDate: optionalDate,
@@ -395,16 +479,22 @@ export const jobworkSchema = z
   })
   .superRefine((v, ctx) => {
     checkInvoice(v, ctx);
+    const refuse = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message });
+    if (!v.outPcs && !v.outKgs) refuse('outPcs', 'Enter the pieces, or only the weight if they were not counted');
+    if (!v.outPcs && v.jobId) refuse('outPcs', 'Pieces are required for a job card');
     if (!v.receiptId && !v.inDate && !v.inChallanNo && !v.inPcs && !v.inKgs) return;
-    if (!v.inDate) ctx.addIssue({ code: 'custom', path: ['inDate'], message: 'Enter the inward date' });
-    if (!v.inPcs) ctx.addIssue({ code: 'custom', path: ['inPcs'], message: 'Enter the inward pieces' });
+    if (!v.inDate) refuse('inDate', 'Enter the inward date');
+    if (v.outPcs && !v.inPcs) refuse('inPcs', 'Enter the inward pieces');
+    if (!v.outPcs && v.inPcs) refuse('inPcs', 'These goods went out by weight only');
+    if (!v.outPcs && !v.inKgs) refuse('inKgs', 'Enter the inward weight');
   });
 export type JobworkInput = z.infer<typeof jobworkSchema>;
 
 export const jobworkReceiptSchema = z.object({
   date: dateField,
   challanNo: requiredText('Inward challan number', 40),
-  pcs: requiredInt('Pieces', 1),
+  /** 0 on a challan that went out by weight only. */
+  pcs: pieces,
   kgs: optionalWeight,
   checkedBy: optText(120),
   attachments,
@@ -499,6 +589,16 @@ export const partyQuerySchema = erpListSchema.extend({
   category: optQuery(z.string().trim().max(80)),
 });
 export const orderQuerySchema = erpListSchema.extend({ state: optQuery(z.enum(ORDER_STATES)) });
+export const purchaseQuerySchema = erpListSchema.extend({
+  kind: z.enum(PURCHASE_KINDS),
+  supplierId: optQuery(z.uuid()),
+  state: optQuery(z.enum(['open', 'billed', 'closed'])),
+});
+export const orderLineQuerySchema = z.object({
+  supplierId: z.uuid(),
+  /** The bill being edited, whose own quantities are left out of what was billed. */
+  billId: optQuery(z.uuid()),
+});
 export const jobQuerySchema = erpListSchema.extend({
   status: optQuery(z.enum(JOB_STATUSES)),
   stage: optQuery(z.enum(STAGES)),
@@ -517,6 +617,7 @@ export const monthSchema = z.object({ month: z.string().regex(/^\d{4}-(0[1-9]|1[
 export type ErpListQuery = z.infer<typeof erpListSchema>;
 export type PartyQuery = z.infer<typeof partyQuerySchema>;
 export type OrderQuery = z.infer<typeof orderQuerySchema>;
+export type PurchaseQuery = z.infer<typeof purchaseQuerySchema>;
 export type JobQuery = z.infer<typeof jobQuerySchema>;
 export type InspectionQuery = z.infer<typeof inspectionQuerySchema>;
 export type JobworkQuery = z.infer<typeof jobworkQuerySchema>;

@@ -22,6 +22,7 @@ import type {
   PartInput,
   PartyInput,
   ProcessInput,
+  PurchaseInput,
 } from '../schemas/erp.js';
 
 export type Party = PartyInput & {
@@ -70,6 +71,57 @@ export interface Lookups {
   employees: Array<Pick<Employee, 'id' | 'code' | 'name' | 'department'>>;
 }
 
+/** What our papers print about a buyer or supplier. */
+export type PartyOnPaper = Pick<Party, 'name' | 'address' | 'city' | 'state' | 'pinCode' | 'gst' | 'msme' | 'mobile'>;
+
+export interface Purchase extends Omit<PurchaseInput, 'number' | 'total' | 'lines'> {
+  id: string;
+  number: string;
+  supplier: PartyOnPaper;
+  total: number;
+  closed: boolean;
+  /** Orders only. */
+  state: PurchaseOrderState | null;
+  lines: PurchaseLine[];
+  /** On an order: what suppliers billed against it. */
+  bills: Array<{ id: string; number: string; date: string; item: string; qty: number | null; taxable: number }>;
+}
+/** How far an order has been billed. */
+export type PurchaseOrderState = 'pending' | 'part' | 'billed' | 'closed';
+export type PurchaseLine = PurchaseInput['lines'][number] & {
+  id: string;
+  taxable: number;
+  /** On an order: the quantity on bills against this line. */
+  billed: number;
+  /** On a bill: the order it is against. */
+  orderId: string | null;
+  orderNo: string | null;
+};
+/** A line of an order with something still to be billed. */
+export interface OpenOrderLine {
+  id: string;
+  orderNo: string;
+  orderDate: string;
+  item: string;
+  hsn: string | null;
+  qty: number | null;
+  rate: number | null;
+  gst: number;
+  billed: number;
+}
+export interface PurchaseListItem {
+  id: string;
+  number: string;
+  date: string;
+  supplierName: string;
+  reference: string | null;
+  deliveryDate: string | null;
+  items: number;
+  taxable: number;
+  total: number;
+  state: PurchaseOrderState | null;
+}
+
 export interface BuyerOrderLine {
   id: string;
   type: BuyerOrderInput['lines'][number]['type'];
@@ -92,11 +144,16 @@ export interface BuyerOrderLine {
   dispatched: number;
   /** On our sales invoices, in the unit of the line. */
   invoicedQty: number;
+  hsn: string | null;
+  rate: number | null;
+  gst: number | null;
 }
 export interface BuyerOrder extends Omit<BuyerOrderInput, 'lines' | 'poNo'> {
   id: string;
   poNo: string;
   customerName: string;
+  /** The buyer as printed on our sales order. */
+  customer: PartyOnPaper;
   state: OrderState;
   lines: BuyerOrderLine[];
   dispatches: Dispatch[];
@@ -266,6 +323,8 @@ export interface RosterEmployee {
   code: string;
   name: string;
   department: string | null;
+  shiftHours: number | null;
+  cardNo: string | null;
   isActive: boolean;
   /** The employee's row in the company's attendance workbook. */
   templateRow: number | null;

@@ -1,13 +1,14 @@
 import type { Request } from 'express';
 import { and, eq, sql } from 'drizzle-orm';
-import type {
-  Jobwork,
-  JobworkInput,
-  JobworkInvoiceInput,
-  JobworkQuery,
-  JobworkReceiptInput,
-  JobworkSummary,
-  JobworkTotals,
+import {
+  jobworkLeft,
+  type Jobwork,
+  type JobworkInput,
+  type JobworkInvoiceInput,
+  type JobworkQuery,
+  type JobworkReceiptInput,
+  type JobworkSummary,
+  type JobworkTotals,
 } from '@abvigor/shared';
 import type { Tx } from '../../database/db.js';
 import { jobwork, jobworkReceipts, parties, parts } from '../../database/schema.js';
@@ -16,25 +17,26 @@ import { fieldError, matches, nextNumber, refuseFutureDate, rowsOf, sortOrder } 
 import { change } from '../../utils/record.js';
 import { paginationMeta } from '../../utils/response.js';
 import { lockJob, requireOpenJob } from '../jobs/jobs.service.js';
-import { JOBWORK_SORT, NEWEST_CHALLAN, jobworkList } from './jobwork.query.js';
+import { JOBWORK_SORT, NEWEST_CHALLAN, OUTSIDE, jobworkList } from './jobwork.query.js';
 
 async function lock(id: string, tx: Tx) {
   const [row] = await tx.select().from(jobwork).where(eq(jobwork.id, id)).for('update');
   if (!row) throw errors.notFound('Jobwork challan');
-  const [sum] = await rowsOf<{ pcs: number; first: string | null }>(
-    sql`select coalesce(sum(pcs), 0)::int as pcs, min(date)::text as first from jobwork_receipts where jobwork_id = ${id}`,
+  const [sum] = await rowsOf<{ pcs: number; kgs: number; first: string | null; uncounted: boolean }>(
+    sql`select coalesce(sum(pcs), 0)::int as pcs, coalesce(sum(kgs), 0)::float8 as kgs, min(date)::text as first,
+          coalesce(bool_or(pcs = 0), false) as uncounted
+        from jobwork_receipts where jobwork_id = ${id}`,
     tx,
   );
-  return { ...row, inPcs: sum!.pcs, firstReceipt: sum!.first };
+  return { ...row, inPcs: sum!.pcs, inKgs: sum!.kgs, firstReceipt: sum!.first, uncounted: sum!.uncounted };
 }
 
 export const jobworkService = {
   async list(q: JobworkQuery) {
-    const received = sql`coalesce(r.pcs, 0)`;
     const state = {
-      pending: sql`${received} < w.out_pcs`,
-      completed: sql`${received} >= w.out_pcs`,
-      invoice_pending: sql`${received} >= w.out_pcs and not w.invoice_received`,
+      pending: OUTSIDE,
+      completed: sql`not ${OUTSIDE}`,
+      invoice_pending: sql`not ${OUTSIDE} and not w.invoice_received`,
     };
     const rows = await jobworkList(
       sql`${q.state ? state[q.state] : sql`true`}
@@ -118,8 +120,8 @@ export const jobworkService = {
               .insert(jobwork)
               .values({ ...values, createdBy: req.auth!.adminId })
               .returning();
-        if (inPcs && inDate) {
-          const inward = { date: inDate, challanNo: inChallanNo, pcs: inPcs, kgs: inKgs };
+        if (inDate) {
+          const inward = { date: inDate, challanNo: inChallanNo, pcs: inPcs ?? 0, kgs: inKgs };
           if (receiptId) {
             const changed = await tx
               .update(jobworkReceipts)
@@ -137,6 +139,13 @@ export const jobworkService = {
           throw inPcs
             ? fieldError('inPcs', `Only ${now.outPcs - (now.inPcs - inPcs)} pieces are still outside`)
             : fieldError('outPcs', `${now.inPcs} pieces already came back`);
+        if (now.outPcs && now.uncounted)
+          throw fieldError('outPcs', 'Goods on this challan already came back by weight, without pieces');
+        const { left } = jobworkLeft(now);
+        if (!now.outPcs && left < 0)
+          throw inKgs
+            ? fieldError('inKgs', `Only ${Number((left + inKgs).toFixed(3))} kg are still outside`)
+            : fieldError('outKgs', `${now.inKgs} kg already came back`);
         if (now.firstReceipt && now.outDate > now.firstReceipt)
           throw inDate && inDate < now.outDate
             ? fieldError('inDate', 'Goods cannot come back before they went out')
@@ -152,8 +161,15 @@ export const jobworkService = {
       const row = await lock(id, tx);
       await refuseFutureDate(input.date, 'date', 'The inward date', tx);
       if (input.date < row.outDate) throw fieldError('date', 'Goods cannot come back before they went out');
-      const pending = row.outPcs - row.inPcs;
-      if (input.pcs > pending) throw fieldError('pcs', `Only ${pending} pieces are still outside`);
+      const { left, unit } = jobworkLeft(row);
+      if (unit === 'pcs') {
+        if (!input.pcs) throw fieldError('pcs', 'Enter the pieces');
+        if (input.pcs > left) throw fieldError('pcs', `Only ${left} pieces are still outside`);
+      } else {
+        if (input.pcs) throw fieldError('pcs', 'These goods went out by weight only');
+        if (!input.kgs) throw fieldError('kgs', 'Enter the weight');
+        if (input.kgs > left) throw fieldError('kgs', `Only ${left} kg are still outside`);
+      }
       await tx.insert(jobworkReceipts).values({ ...input, jobworkId: id, createdBy: req.auth!.adminId });
       return { id, ref: row.challanNo, result: null };
     });
@@ -188,7 +204,7 @@ export const jobworkService = {
   remove: (id: string, req: Request) =>
     change(req, 'jobwork.deleted', {}, async (tx) => {
       const row = await lock(id, tx);
-      if (row.inPcs) throw errors.conflict('Pieces came back on this challan. Remove the inward entries first.');
+      if (row.firstReceipt) throw errors.conflict('Goods came back on this challan. Remove the inward entries first.');
       await tx.delete(jobwork).where(eq(jobwork.id, id));
       return { id, ref: row.challanNo, result: { deleted: true } };
     }),

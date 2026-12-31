@@ -3,8 +3,9 @@ import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { FileSpreadsheet, PackageCheck, Plus } from 'lucide-react';
 import { toast } from 'sonner';
-import { expectedKg, type Jobwork } from '@abvigor/shared';
+import { expectedKg, isJobworkBack, jobworkLeft, type Jobwork } from '@abvigor/shared';
 import { AttachmentLinks } from '../../components/common/attachments';
+import { PdfButton } from '../../components/common/pdf-button';
 import { ListPage } from '../../components/common/list-page';
 import { Facts } from '../../components/common/more-details';
 import { Button } from '../../components/ui/button';
@@ -17,7 +18,7 @@ import { JOBWORK_ROWS, exportJobwork } from '../../lib/excel/reports';
 import { formatDay, formatNumber, shopToday } from '../../lib/format';
 import { cn } from '../../lib/utils';
 import { DeleteButton, EditButton } from '../masters/record-actions';
-import { InvoiceDialog, JobworkDialog, ReceiveDialog } from './jobwork-dialog';
+import { InvoiceDialog, JobworkDialog, ReceiveDialog, pcsOrKg } from './jobwork-dialog';
 import { JOBWORK_COLUMNS } from './jobwork-table';
 
 type Open = { what: 'edit' | 'receive' | 'invoice' | 'view'; row: Jobwork } | 'new' | null;
@@ -80,18 +81,18 @@ export function JobworkPage() {
             className: 'text-right',
             cell: (w) => (
               <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
-                {mayEdit && w.inPcs < w.outPcs ? (
+                {mayEdit && !isJobworkBack(w) ? (
                   <Button variant="outline" size="sm" onClick={() => setOpen({ what: 'receive', row: w })}>
                     <PackageCheck aria-hidden="true" /> Receive
                   </Button>
                 ) : null}
-                {mayEdit && w.inPcs >= w.outPcs ? (
+                {mayEdit && isJobworkBack(w) ? (
                   <Button variant="ghost" size="sm" onClick={() => setOpen({ what: 'invoice', row: w })}>
                     {w.invoiceNo ?? (w.invoiceReceived ? 'Invoice received' : 'Add invoice')}
                   </Button>
                 ) : null}
                 {mayEdit ? <EditButton name={w.challanNo} onClick={() => setOpen({ what: 'edit', row: w })} /> : null}
-                {can('jobwork.delete') && !w.inPcs ? (
+                {can('jobwork.delete') && !w.receipts.length ? (
                   <DeleteButton path={`/jobwork/${w.id}`} name={w.challanNo} what="challan" />
                 ) : null}
               </div>
@@ -130,6 +131,7 @@ function ViewDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const processors = useLookups().data?.processors;
   if (!w) return null;
   const firm = processors?.find((p) => p.id === w.processorId);
+  const { left, unit } = jobworkLeft(w);
   return (
     <Dialog open onOpenChange={onClose}>
       <DialogContent size="lg">
@@ -140,12 +142,12 @@ function ViewDialog({ id, onClose }: { id: string; onClose: () => void }) {
         <DialogBody className="space-y-3 text-sm">
           <Facts
             items={[
-              ['Sent', `${formatNumber(w.outPcs)} pcs on ${formatDay(w.outDate)}`],
-              ['Weight out', weighed(w.outPcs, w.outKgs, w.weightGrams)],
+              ['Sent', `${pcsOrKg({ pcs: w.outPcs, kgs: w.outKgs })} on ${formatDay(w.outDate)}`],
+              ['Weight out', w.outPcs ? weighed(w.outPcs, w.outKgs, w.weightGrams) : 'Weighed only, not counted'],
               ['Weight per piece', w.weightGrams === null ? null : `${formatNumber(w.weightGrams)} g`],
-              ['Back', `${formatNumber(w.inPcs)} pcs`],
+              ['Back', `${formatNumber(w.outPcs ? w.inPcs : w.inKgs)} ${unit}`],
               ['Weight in', w.inPcs ? weighed(w.inPcs, w.inKgs || null, w.weightGrams) : null],
-              ['Still outside', `${formatNumber(w.outPcs - w.inPcs)} pcs`],
+              ['Still outside', `${formatNumber(left)} ${unit}`],
               ['Packing', w.packing],
               ['Expected back', formatDay(w.dueDate)],
               ['Invoice', w.invoiceNo ?? (w.invoiceReceived ? 'Received' : 'Pending')],
@@ -174,8 +176,8 @@ function ViewDialog({ id, onClose }: { id: string; onClose: () => void }) {
               {w.receipts.map((r) => (
                 <li key={r.id} className="flex items-center justify-between gap-2 py-1.5">
                   <span>
-                    {[formatDay(r.date), r.challanNo, `${formatNumber(r.pcs)} pcs`].filter(Boolean).join(' · ')}
-                    {r.kgs === null ? '' : ` · ${formatNumber(r.kgs)} kg`}
+                    {[formatDay(r.date), r.challanNo, pcsOrKg(r)].filter(Boolean).join(' · ')}
+                    {r.kgs === null || !r.pcs ? '' : ` · ${formatNumber(r.kgs)} kg`}
                     {r.checkedBy ? ` · checked by ${r.checkedBy}` : ''}
                     <AttachmentLinks files={r.attachments} />
                   </span>
@@ -230,6 +232,7 @@ function ExportMonth({ processorId }: { processorId: string }) {
       <Button variant="outline" size="sm" loading={run.isPending} disabled={!month} onClick={() => run.mutate()}>
         <FileSpreadsheet aria-hidden="true" /> Excel
       </Button>
+      <PdfButton to={`/print/jobwork?month=${month}&processorId=${processorId}`} />
     </div>
   );
 }

@@ -1,12 +1,12 @@
-import { expectedKg, type Jobwork } from '@abvigor/shared';
+import { expectedKg, isJobworkBack, jobworkLeft, type Jobwork } from '@abvigor/shared';
 import { DataTable, type Column } from '../../components/common/data-table';
 import { Stacked, StatePill } from '../../components/common/list-page';
 import { formatDay, formatNumber, shopToday } from '../../lib/format';
 
 export function jobworkBadge(w: Jobwork): Parameters<typeof StatePill>[0]['badge'] {
-  if (w.inPcs >= w.outPcs) return w.invoiceReceived ? ['success', 'Completed'] : ['primary', 'Invoice pending'];
+  if (isJobworkBack(w)) return w.invoiceReceived ? ['success', 'Completed'] : ['primary', 'Invoice pending'];
   if (w.dueDate && w.dueDate < shopToday()) return ['danger', 'Overdue'];
-  return ['warning', w.inPcs ? 'Part received' : 'Outside'];
+  return ['warning', w.receipts.length ? 'Part received' : 'Outside'];
 }
 
 /** Compared once the weight is known: what came back, otherwise what went out. */
@@ -16,6 +16,12 @@ function weightGap(w: Jobwork): number | null {
   const kgs = back ? w.inKgs : w.outKgs;
   return expected === null || kgs === null ? null : Number((kgs - expected).toFixed(3));
 }
+
+/** Pieces over kilograms, or the kilograms alone when the goods were not counted. */
+const moved = (counted: boolean, pcs: number, kgs: number | null) => {
+  const kg = kgs === null ? null : `${formatNumber(kgs)} kg`;
+  return counted ? <Stacked top={formatNumber(pcs)} sub={kg} /> : <Stacked top={kg ?? '0 kg'} />;
+};
 
 export const JOBWORK_COLUMNS: Column<Jobwork>[] = [
   {
@@ -41,23 +47,24 @@ export const JOBWORK_COLUMNS: Column<Jobwork>[] = [
     key: 'out',
     sort: (w) => w.outPcs,
     header: 'Sent',
-    cell: (w) => (
-      <Stacked top={formatNumber(w.outPcs)} sub={w.outKgs === null ? null : `${formatNumber(w.outKgs)} kg`} />
-    ),
+    cell: (w) => moved(w.outPcs > 0, w.outPcs, w.outKgs),
     className: 'text-right tabular-nums',
   },
   {
     key: 'in',
     sort: (w) => w.inPcs,
     header: 'Back',
-    cell: (w) => <Stacked top={formatNumber(w.inPcs)} sub={w.inKgs ? `${formatNumber(w.inKgs)} kg` : null} />,
+    cell: (w) => moved(w.outPcs > 0, w.inPcs, w.inKgs || null),
     className: 'text-right tabular-nums',
   },
   {
     key: 'balance',
     sort: (w) => w.outPcs - w.inPcs,
     header: 'Balance',
-    cell: (w) => formatNumber(w.outPcs - w.inPcs),
+    cell: (w) => {
+      const { left, unit } = jobworkLeft(w);
+      return `${formatNumber(left)}${unit === 'kg' ? ' kg' : ''}`;
+    },
     className: 'text-right tabular-nums',
     hideBelow: 'lg',
   },

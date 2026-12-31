@@ -2,6 +2,7 @@ import {
   INSPECTIONS,
   INSPECTION_KINDS,
   INSPECTION_STATUS_LABELS,
+  isJobworkBack,
   type BuyerOrderExportLine,
   type BuyerOrderListItem,
   type Dispatch,
@@ -18,10 +19,12 @@ import {
   type PermissionKey,
   type Process,
   type ProductionListItem,
+  type PurchaseKind,
+  type PurchaseListItem,
   type SpecRow,
 } from '@abvigor/shared';
 import { api } from '../api';
-import { JOB_BADGE, ORDER_BADGE } from '../erp';
+import { JOB_BADGE, ORDER_BADGE, ORDER_STATE_BADGE } from '../erp';
 import { shopToday } from '../format';
 import { exportTables, type CellValue, type TableSheet } from './table';
 
@@ -151,6 +154,9 @@ const orders: Register = {
         'Description',
         'Ordered',
         'Unit',
+        'HSN/SAC',
+        'Rate',
+        'GST %',
         'Ordered pcs',
         'Invoiced',
         'Balance',
@@ -174,6 +180,9 @@ const orders: Register = {
             l.description,
             l.qty,
             l.unit,
+            l.hsn,
+            l.rate,
+            l.gst,
             l.pcs,
             l.invoicedQty,
             Number((l.qty - l.invoicedQty).toFixed(3)),
@@ -186,8 +195,35 @@ const orders: Register = {
   },
 };
 
+const purchases = (kind: PurchaseKind, title: string) =>
+  register<PurchaseListItem>(
+    title,
+    'purchases.view',
+    '/purchases',
+    [
+      [kind === 'order' ? 'Order no.' : 'Bill no.', (p) => p.number],
+      ['Date', (p) => p.date],
+      ['Supplier', (p) => p.supplierName],
+      ['Reference', (p) => p.reference],
+      ...(kind === 'order'
+        ? ([['Delivery', (p) => p.deliveryDate]] as Array<[string, (p: PurchaseListItem) => CellValue]>)
+        : []),
+      ['Items', (p) => p.items],
+      ['Taxable', (p) => p.taxable],
+      ['Grand total', (p) => p.total],
+      ...(kind === 'order'
+        ? ([['Status', (p) => p.state && ORDER_STATE_BADGE[p.state][1]]] as Array<
+            [string, (p: PurchaseListItem) => CellValue]
+          >)
+        : []),
+    ],
+    { kind },
+  );
+
 export const REGISTERS = {
   orders,
+  supplierOrders: purchases('order', 'Supplier purchase orders'),
+  purchaseBills: purchases('bill', 'Purchase bills'),
   jobs: register<JobListItem>('Job cards', 'jobs.view', '/jobs', [
     ['Job card', (j) => j.jobNo],
     ['Buyer', (j) => j.customerName],
@@ -219,6 +255,7 @@ export const REGISTERS = {
     ['In pcs', (w) => w.inPcs],
     ['In kg', (w) => w.inKgs],
     ['Pending pcs', (w) => w.outPcs - w.inPcs],
+    ['Pending kg', (w) => (isJobworkBack(w) ? 0 : Math.max(Number(((w.outKgs ?? 0) - w.inKgs).toFixed(3)), 0))],
     ['Invoice received', (w) => (w.invoiceReceived ? 'YES' : 'NO')],
     ['Invoice no.', (w) => w.invoiceNo],
     ['Checked by', (w) => w.receipts.at(-1)?.checkedBy ?? w.checkedBy],

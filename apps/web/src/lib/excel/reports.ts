@@ -179,7 +179,7 @@ export const exportJobwork = (rows: Jobwork[], label: string) =>
           w.attachments.map((a) => a.name).join(', '),
           excelDate(last?.date),
           w.receipts.flatMap((r) => r.challanNo ?? []).join(', '),
-          w.inPcs || '',
+          w.receipts.length ? w.inPcs : '',
           w.inKgs || '',
           w.outPcs - w.inPcs,
           w.outKgs === null ? '' : Number((w.outKgs - w.inKgs).toFixed(3)),

@@ -3,6 +3,7 @@ import type { FieldValues, UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 import {
   expectedKg,
+  jobworkLeft,
   jobworkInvoiceSchema,
   jobworkReceiptSchema,
   jobworkSchema,
@@ -66,11 +67,12 @@ export function JobworkDialog({
         record
           ? {
               ...record,
+              outPcs: record.outPcs || null,
               invoiceReceived: record.invoiceReceived ? 'YES' : 'NO',
               receiptId: only?.id,
               inDate: only?.date,
               inChallanNo: only?.challanNo,
-              inPcs: only?.pcs,
+              inPcs: only?.pcs || null,
               inKgs: only?.kgs,
             }
           : {
@@ -173,7 +175,7 @@ export function JobworkDialog({
                     options: withSaved(plain(names), record?.process, record?.process),
                     required: true,
                   },
-                  { name: 'outPcs', label: 'Outward pieces', type: 'number', required: true },
+                  { name: 'outPcs', label: 'Outward pieces', type: 'number', hint: 'Leave blank if only weighed' },
                   { name: 'outKgs', label: 'Outward actual weight (kg)', type: 'number', step: 'any' },
                   { name: 'packing', label: 'Bag / crates / box' },
                   { name: 'dueDate', label: 'Expected back', type: 'date' },
@@ -183,7 +185,7 @@ export function JobworkDialog({
             <Section title={receipts.length > 1 ? 'Inward: add another entry' : 'Inward'}>
               {receipts.length > 1 ? (
                 <p className="mb-2 text-sm text-muted-foreground">
-                  Already back: {receipts.map((r) => `${formatDay(r.date)}, ${formatNumber(r.pcs)} pcs`).join('; ')}
+                  Already back: {receipts.map((r) => `${formatDay(r.date)}, ${pcsOrKg(r)}`).join('; ')}
                 </p>
               ) : null}
               <FieldGrid
@@ -282,7 +284,7 @@ function Weights({
       />
       <Strip
         items={[
-          ['Balance pieces', `${formatNumber(pcs)} pcs`],
+          ['Balance pieces', Number(out[0]) ? `${formatNumber(pcs)} pcs` : null],
           ['Balance weight', kg(kgs)],
         ]}
       />
@@ -298,16 +300,21 @@ function FollowJob({ form, partId }: { form: UseFormReturn<FieldValues>; partId:
   return null;
 }
 
+/** A quantity in pieces, or in kilograms when the goods were not counted. */
+export const pcsOrKg = (q: { pcs: number; kgs: number | null }) =>
+  q.pcs || q.kgs === null ? `${formatNumber(q.pcs)} pcs` : `${formatNumber(q.kgs)} kg`;
+
 export function ReceiveDialog({ record, onClose }: { record: Jobwork; onClose: () => void }) {
   const { admin } = useAuth();
-  const pending = record.outPcs - record.inPcs;
+  const { left, unit } = jobworkLeft(record);
+  const counted = unit === 'pcs';
   return (
     <RecordDialog
       title={`Receive challan ${record.challanNo}`}
-      description={`${formatNumber(pending)} of ${formatNumber(record.outPcs)} pcs are with ${record.processorName}. Part returns are fine.`}
+      description={`${formatNumber(left)} of ${formatNumber(counted ? record.outPcs : (record.outKgs ?? 0))} ${unit} are with ${record.processorName}. Part returns are fine.`}
       submitLabel="Receive"
       schema={jobworkReceiptSchema}
-      defaults={{ date: shopToday(), pcs: pending, checkedBy: admin?.fullName, attachments: [] }}
+      defaults={{ date: shopToday(), [counted ? 'pcs' : 'kgs']: left, checkedBy: admin?.fullName, attachments: [] }}
       onClose={onClose}
       onSave={async (input) => {
         await api.post(`/jobwork/${record.id}/receipts`, input);
@@ -321,12 +328,15 @@ export function ReceiveDialog({ record, onClose }: { record: Jobwork; onClose: (
             fields={[
               { name: 'challanNo', label: 'Inward challan no.', wide: true },
               { name: 'date', label: 'In date', type: 'date', required: true, wide: true },
-              { name: 'pcs', label: 'Pieces', type: 'number', required: true, wide: true },
+              ...(counted
+                ? [{ name: 'pcs', label: 'Pieces', type: 'number' as const, required: true, wide: true }]
+                : []),
               {
                 name: 'kgs',
                 label: 'Weight (kg)',
                 type: 'number',
                 step: 'any',
+                required: !counted,
                 hint: weightNote(form.watch('pcs'), form.watch('kgs'), record.weightGrams),
                 wide: true,
               },

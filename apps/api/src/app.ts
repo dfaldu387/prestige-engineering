@@ -22,6 +22,7 @@ import { notificationsRouter } from './modules/notifications/notifications.route
 import { settingsRouter } from './modules/settings/settings.routes.js';
 import { mastersRouter } from './modules/masters/masters.routes.js';
 import { ordersRouter } from './modules/orders/orders.routes.js';
+import { purchasesRouter } from './modules/purchases/purchases.routes.js';
 import { jobsRouter } from './modules/jobs/jobs.routes.js';
 import { inspectionsRouter } from './modules/inspections/inspections.routes.js';
 import { jobworkRouter } from './modules/jobwork/jobwork.routes.js';
@@ -112,6 +113,7 @@ export function createApp(): Express {
   app.use(apiRoute('/dashboard'), dashboardRouter);
   app.use(apiRoute('/masters'), mastersRouter);
   app.use(apiRoute('/orders'), ordersRouter);
+  app.use(apiRoute('/purchases'), purchasesRouter);
   app.use(apiRoute('/jobs'), jobsRouter);
   app.use(apiRoute('/inspections'), inspectionsRouter);
   app.use(apiRoute('/jobwork'), jobworkRouter);

@@ -5,6 +5,7 @@ import {
   type JobListItem,
   type JobStatus,
   type Lookups,
+  type PurchaseOrderState,
   type OrderState,
 } from '@abvigor/shared';
 import type { FieldDef } from '../components/common/record-dialog';
@@ -56,6 +57,12 @@ export const ORDER_BADGE: Record<OrderState, [Tone, string]> = {
   completed: ['success', 'Completed'],
   over: ['danger', 'Over invoiced'],
   cancelled: ['danger', 'Cancelled'],
+};
+export const ORDER_STATE_BADGE: Record<PurchaseOrderState, [Tone, string]> = {
+  pending: ['neutral', 'Not billed'],
+  part: ['warning', 'Part billed'],
+  billed: ['success', 'Billed'],
+  closed: ['neutral', 'Closed'],
 };
 export const JOB_BADGE: Record<JobStatus, [Tone, string]> = {
   open: ['neutral', 'Open'],

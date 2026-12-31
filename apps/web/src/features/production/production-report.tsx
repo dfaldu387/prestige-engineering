@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { productionTotals, type ProductionReport } from '@abvigor/shared';
 import { Facts } from '../../components/common/more-details';
 import { PageHeader } from '../../components/common/page-header';
-import { PrintButton } from '../../components/common/print-button';
+import { PdfButton } from '../../components/common/pdf-button';
 import { ErrorState, LoadingSkeleton } from '../../components/common/state-views';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
@@ -62,7 +62,7 @@ export function ProductionReportPage() {
         actions={
           editing ? undefined : (
             <>
-              <PrintButton />
+              <PdfButton to={`/print/production/${r.id}`} />
               <Button variant="outline" size="sm" loading={excel.isPending} onClick={() => excel.mutate(r)}>
                 <FileSpreadsheet aria-hidden="true" /> Excel
               </Button>

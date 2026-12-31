@@ -424,10 +424,10 @@ describe('ERP flow: order → job card → inspections → jobwork → dispatch'
       });
     await refused(mark({ ot1: 2 }), /Mark the attendance/);
     await ok(mark({ status: 'P', ot1: 2.5, tiffin: true }), 200);
-    await ok(mark({ status: 'HD', ot1: 2.5 }), 200);
+    await ok(mark({ status: 'HD', ot1: 10.75 }), 200);
     const month = await ok(c.get(`${V}/attendance?month=${today.slice(0, 7)}`), 200);
     expect(month.rows).toEqual([
-      { employeeId: id.employee, date: today, status: 'HD', ot1: 2.5, ot2: null, tiffin: false },
+      { employeeId: id.employee, date: today, status: 'HD', ot1: 10.75, ot2: null, tiffin: false },
     ]);
   });
 
@@ -456,6 +456,151 @@ describe('ERP flow: order → job card → inspections → jobwork → dispatch'
       expect((await c.get(`${V}/files/templates/${name}`)).status, name).toBe(200);
     expect((await hr.get(`${V}/orders`)).status).toBe(403);
     expect((await hr.post(`${V}/dispatches`, {})).status).toBe(403);
+  });
+
+  it('keeps the firm and prices of a buyer order for the printed sales order', async () => {
+    const line = { type: 'ITEM', partId: id.part, qty: 50, unit: 'PCS', hsn: '87089900', rate: 93.06, gst: 5 };
+    const made = await ok(c.post(`${V}/orders`, order({ poNo: 'PO-PRICED', company: 'prestige', lines: [line] })));
+    expect(made).toMatchObject({ company: 'prestige', customer: { name: 'Buyer One', gst: '24ABCDE1234F1Z5' } });
+    expect(made.lines[0]).toMatchObject({ hsn: '87089900', rate: 93.06, gst: 5 });
+    await refused(c.post(`${V}/orders`, order({ poNo: 'PO-HSN', lines: [{ ...line, hsn: '87A' }] })), /HSN/);
+  });
+
+  it('numbers supplier orders, keeps their bills and works out both totals', async () => {
+    const line = { item: 'BLACK BAR ROUND', hsn: '72155010', qty: 425, rate: 70, gst: 18 };
+    const base = { supplierId: id.supplier, date: today, lines: [line, { ...line, qty: 25 }] };
+    const save = (extra: object) => c.post(`${V}/purchases`, { ...base, kind: 'order', ...extra });
+    expect(await ok(save({ number: 'PI-119' }))).toMatchObject({ number: 'PI-119', total: 37170 });
+    // The supplier's own PI number must not move our series on.
+    const bill = await ok(save({ kind: 'bill', number: 'PI-900', lines: [{ ...line, taxable: 29750.4 }] }));
+    expect(bill).toMatchObject({ total: 35105, lines: [{ taxable: 29750.4 }] });
+    const next = await ok(save({ discount: 1500 }));
+    expect(next).toMatchObject({ number: 'PI-120', total: 35400 });
+
+    await refused(save({ number: 'pi-119' }), /already exists/, 409);
+    await refused(save({ kind: 'bill', number: 'PI-900' }), /already entered/, 409);
+    await refused(save({ kind: 'bill', number: '' }), /Bill number/);
+    await refused(save({ lines: [{ item: 'X', gst: 18, qty: 1 }] }), /taxable amount/);
+    await refused(save({ deliveryDate: shift(-1) }), /before the order date/);
+    await refused(save({ supplierId: id.buyer }), /Select the supplier/);
+
+    const fixed = await ok(
+      c.put(`${V}/purchases/${next.id}`, { ...next, number: null, total: 35399, lines: [line] }),
+      200,
+    );
+    expect(fixed).toMatchObject({ number: 'PI-120', total: 35399, lines: [{ qty: 425 }] });
+    const list = await ok(c.get(`${V}/purchases?kind=order&sortBy=number`), 200);
+    expect(list.map((p: { number: string }) => p.number)).toEqual(['PI-119', 'PI-120']);
+    await ok(c.delete(`${V}/purchases/${next.id}`), 200);
+    await refused(c.get(`${V}/purchases/${next.id}`), /not found/i, 404);
+  });
+
+  it('follows supplier orders through the bills entered against them', async () => {
+    const line = { item: 'HEX BARS', hsn: '72155010', qty: 1000, rate: 62, gst: 18 };
+    const base = { supplierId: id.supplier, date: today };
+    const add = (body: object) => c.post(`${V}/purchases`, { ...base, ...body });
+    const get = (which: string) => ok(c.get(`${V}/purchases/${which}`), 200);
+    const o = await ok(add({ kind: 'order', number: 'PI-500', lines: [line, { ...line, qty: 300, rate: 60 }] }));
+    expect(o).toMatchObject({ state: 'pending', bills: [] });
+    const [first, second] = o.lines;
+    const bill = (number: string, lines: object[]) => add({ kind: 'bill', number, lines });
+
+    const b = await ok(bill('L-1', [{ ...line, qty: 990, orderLineId: first.id }]));
+    expect(b.lines[0]).toMatchObject({ orderId: o.id, orderNo: 'PI-500' });
+    expect(await get(o.id)).toMatchObject({ state: 'part', lines: [{ billed: 990 }, { billed: 0 }] });
+    const open = (extra = '') => ok(c.get(`${V}/purchases/order-lines?supplierId=${id.supplier}${extra}`), 200);
+    const billed = async (extra = '') =>
+      (await open(extra))
+        .filter((l: { orderNo: string }) => l.orderNo === 'PI-500')
+        .map((l: { billed: number }) => l.billed);
+    expect(await billed()).toEqual([990, 0]);
+    // Its own quantity is not counted against a bill being edited.
+    expect(await billed(`&billId=${b.id}`)).toEqual([0, 0]);
+
+    // Material sold by weight comes a little over or under, and more than ordered is accepted.
+    await ok(
+      bill('L-2', [
+        { ...line, qty: 25, orderLineId: first.id },
+        { ...line, qty: 310, orderLineId: second.id },
+      ]),
+    );
+    const done = await get(o.id);
+    expect(done).toMatchObject({ state: 'billed', lines: [{ billed: 1015 }, { billed: 310 }] });
+    expect(done.bills.map((x: { number: string }) => x.number)).toEqual(['L-1', 'L-2', 'L-2']);
+    expect(await billed()).toEqual([]);
+    const numbers = async (state: string) =>
+      (await ok(c.get(`${V}/purchases?kind=order&state=${state}`), 200)).map((p: { number: string }) => p.number);
+    expect(await numbers('billed')).toContain('PI-500');
+    expect(await numbers('open')).not.toContain('PI-500');
+
+    // Saving the order again keeps the bills on their lines; removing a billed line is refused.
+    const again = (more: object) => c.put(`${V}/purchases/${o.id}`, { ...done, total: null, ...more });
+    expect(await ok(again({ lines: [done.lines[1], done.lines[0], line] }), 200)).toMatchObject({
+      state: 'part',
+      lines: [{ billed: 310 }, { billed: 1015 }, { billed: 0 }],
+    });
+    await refused(again({ lines: [done.lines[0]] }), /Take it off that bill/, 409);
+    await refused(c.delete(`${V}/purchases/${o.id}`), /Close it instead/, 409);
+    const other = await ok(c.post(`${V}/masters/parties?kind=supplier`, { name: 'Other Steel' }));
+    await refused(again({ supplierId: other.id }), /entered against the order/);
+    await refused(
+      add({ kind: 'bill', number: 'O-1', supplierId: other.id, lines: [{ ...line, orderLineId: first.id }] }),
+      /given to this supplier/,
+    );
+    await refused(bill('L-3', [{ ...line, orderLineId: b.lines[0].id }]), /given to this supplier/);
+
+    const close = (which: string, closed: boolean) => c.patch(`${V}/purchases/${which}/closed`, { closed });
+    expect(await ok(close(o.id, true), 200)).toMatchObject({ closed: true, state: 'closed' });
+    expect(await billed()).toEqual([]);
+    expect(await ok(close(o.id, false), 200)).toMatchObject({ state: 'part' });
+    await refused(close(b.id, true), /not found/i, 404);
+  });
+
+  it('follows goods that were weighed but not counted', async () => {
+    const form = {
+      outDate: shift(-1),
+      processorId: id.processor,
+      partId: id.part,
+      process: 'ZINC PLATING',
+      outKgs: 68.56,
+    };
+    const save = (more: object) => c.post(`${V}/jobwork`, { ...form, ...more });
+    await refused(save({ outKgs: '' }), /only the weight/);
+    await refused(save({ jobId: job.id }), /required for a job card/);
+    await refused(save({ inDate: today, inKgs: 68.56, inPcs: 5 }), /by weight only/);
+    await refused(save({ inDate: today }), /inward weight/);
+    await refused(save({ inDate: today, inKgs: 70 }), /Only 68.56 kg/);
+    const w = await ok(save({ challanNo: 'KG-1', dueDate: shift(-1) }));
+    expect(w).toMatchObject({ outPcs: 0, outKgs: 68.56, inKgs: 0, receipts: [] });
+    const listed = async (state: string) =>
+      (await ok(c.get(`${V}/jobwork?search=KG-1&state=${state}&sortBy=gap`), 200)).length;
+    expect(await listed('pending')).toBe(1);
+    const held = await ok(c.get(`${V}/masters/parties?kind=processor`), 200);
+    expect(held.find((p: { id: string }) => p.id === id.processor)).toMatchObject({ pendingPcs: 0, pendingKgs: 68.56 });
+    const overview = await ok(c.get(`${V}/summary`), 200);
+    expect(overview).toMatchObject({ jobworkPcs: 0, jobworkKgs: 68.56 });
+    expect(JSON.stringify(overview.alerts)).toContain('68.56 kg with');
+
+    const receive = (body: object) =>
+      c.post(`${V}/jobwork/${w.id}/receipts`, { date: today, challanNo: '1970', ...body });
+    await refused(receive({ pcs: 3, kgs: 8 }), /by weight only/);
+    await refused(receive({}), /Enter the weight/);
+    await ok(receive({ kgs: 60.1 }));
+    await refused(receive({ kgs: 8.47 }), /Only 8.46 kg/);
+    await refused(c.delete(`${V}/jobwork/${w.id}`), /came back/, 409);
+    await refused(c.put(`${V}/jobwork/${w.id}`, { ...form, outPcs: 500, inDate: null }), /came back by weight/);
+    expect(await listed('pending')).toBe(1);
+    const back = await ok(receive({ kgs: 8.46 }));
+    expect(back).toMatchObject({ inPcs: 0, inKgs: 68.56 });
+    expect([await listed('pending'), await listed('completed'), await listed('invoice_pending')]).toEqual([0, 1, 1]);
+    for (const r of back.receipts) await ok(c.delete(`${V}/jobwork/${w.id}/receipts/${r.id}`), 200);
+    await ok(c.delete(`${V}/jobwork/${w.id}`), 200);
+  });
+
+  it('lets two units of one company share a GST number', async () => {
+    const unit = { name: 'Buyer One (Unit-2)', gst: '24ABCDE1234F1Z5', address: 'Plot 2' };
+    await ok(c.post(`${V}/masters/parties?kind=customer`, unit));
+    await refused(c.post(`${V}/masters/parties?kind=customer`, { ...unit, name: 'Copy' }), /GST/, 409);
   });
 
   it('keeps the sales invoice on the buyer order and works out its status', async () => {
